@@ -49,8 +49,8 @@ function buildStaticRouteHtml(template, route) {
     ? 'noindex, nofollow'
     : 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1';
 
-  let html = template.replace(/<title>[\\s\\S]*?<\\/title>/i, '<title>' + escapeHtml(metadata.title) + '</title>');
-  html = html.replace(/<link\\s+rel="canonical"[^>]*>/i, '<link rel="canonical" href="' + escapeHtml(canonical) + '" />');
+  let html = template.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escapeHtml(metadata.title) + '</title>');
+  html = html.replace(/<link\s+rel="canonical"[^>]*>/i, '<link rel="canonical" href="' + escapeHtml(canonical) + '" />');
   html = replaceMetaTag(html, 'name', 'description', metadata.description);
   html = replaceMetaTag(html, 'name', 'robots', robots);
   html = replaceMetaTag(html, 'property', 'og:type', 'website');
