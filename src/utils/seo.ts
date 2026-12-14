@@ -4,7 +4,7 @@ import { getProductPath, slugify } from './seo-slugs.mjs';
 
 export { getProductPath, slugify } from './seo-slugs.mjs';
 
-export const SITE_URL = 'https://truckpartdepotauto.com';
+export const SITE_URL = 'https://www.truckpartdepotauto.com';
 
 
 function setMeta(attribute: 'name' | 'property', key: string, content: string): void {
