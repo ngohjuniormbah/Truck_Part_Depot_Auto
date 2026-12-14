@@ -1,7 +1,8 @@
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import dotenv from 'dotenv';
 import { getProductPath } from '../src/utils/seo-slugs.mjs';
+import { PAGE_METADATA } from '../src/utils/seo-metadata.mjs';
 
 dotenv.config({ path: ['.env.local', '.env'] });
 
@@ -28,6 +29,37 @@ function cleanDescription(product) {
     product.description,
   ].filter(Boolean).join(' — ').replace(/\s+/g, ' ').trim();
   return value.length > 160 ? value.slice(0, 157).trimEnd() + '...' : value;
+}
+
+
+function replaceMetaTag(html, attribute, key, value) {
+  const expression = new RegExp('<meta\\s+' + attribute + '="' + key + '"[\\s\\S]*?>', 'i');
+  if (!expression.test(html)) {
+    throw new Error('Static route template is missing meta tag: ' + attribute + '=' + key);
+  }
+  return html.replace(expression, '<meta ' + attribute + '="' + key + '" content="' + escapeHtml(value) + '" />');
+}
+
+function buildStaticRouteHtml(template, route) {
+  const metadata = PAGE_METADATA[route];
+  if (!metadata) throw new Error('Missing SEO metadata for static route: ' + route);
+
+  const canonical = SITE_URL + '/' + route;
+  const robots = route === 'admin' || route === 'checkout'
+    ? 'noindex, nofollow'
+    : 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1';
+
+  let html = template.replace(/<title>[\\s\\S]*?<\\/title>/i, '<title>' + escapeHtml(metadata.title) + '</title>');
+  html = html.replace(/<link\\s+rel="canonical"[^>]*>/i, '<link rel="canonical" href="' + escapeHtml(canonical) + '" />');
+  html = replaceMetaTag(html, 'name', 'description', metadata.description);
+  html = replaceMetaTag(html, 'name', 'robots', robots);
+  html = replaceMetaTag(html, 'property', 'og:type', 'website');
+  html = replaceMetaTag(html, 'property', 'og:title', metadata.title);
+  html = replaceMetaTag(html, 'property', 'og:description', metadata.description);
+  html = replaceMetaTag(html, 'property', 'og:url', canonical);
+  html = replaceMetaTag(html, 'name', 'twitter:title', metadata.title);
+  html = replaceMetaTag(html, 'name', 'twitter:description', metadata.description);
+  return html;
 }
 
 async function fetchProducts() {
@@ -137,12 +169,7 @@ const template = await readFile(resolve(outputDir, 'index.html'), 'utf8');
 for (const route of pagePaths) {
   const routeFile = resolve(outputDir, route, 'index.html');
   await mkdir(dirname(routeFile), { recursive: true });
-  await copyFile(resolve(outputDir, 'index.html'), routeFile);
-  if (route === 'checkout' || route === 'admin') {
-    const privateHtml = await readFile(routeFile, 'utf8');
-    const robotsTag = '<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />';
-    await writeFile(routeFile, privateHtml.replace(robotsTag, '<meta name="robots" content="noindex, nofollow" />'), 'utf8');
-  }
+  await writeFile(routeFile, buildStaticRouteHtml(template, route), 'utf8');
 }
 
 const products = await fetchProducts();
