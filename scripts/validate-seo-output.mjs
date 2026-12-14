@@ -24,7 +24,7 @@ for (const file of required) {
 }
 
 const sitemap = await readFile(resolve(dist, 'sitemap.xml'), 'utf8');
-const canonicalOrigin = 'https://truckpartdepotauto.com';
+const canonicalOrigin = 'https://www.truckpartdepotauto.com';
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1].replace(/&amp;/g, '&'));
 if (!sitemapUrls.includes(canonicalOrigin + '/')) {
   throw new Error('Sitemap is missing the canonical homepage URL.');
