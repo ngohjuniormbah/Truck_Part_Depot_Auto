@@ -16,6 +16,7 @@ import { Footer } from './components/Footer';
 import { CartDrawer } from './components/CartDrawer';
 import { HomePage } from './views/HomePage';
 import { ProductsPage } from './views/ProductsPage';
+import { PlaceOrderPage } from './views/PlaceOrderPage';
 import { ProductDetailPage } from './views/ProductDetailPage';
 import { ServicesPage } from './views/ServicesPage';
 import { AboutPage } from './views/AboutPage';
@@ -37,6 +38,7 @@ function getInitialPage(): { page: NavPage; tab?: 'products' | 'gallery' | 'revi
     'services',
     'about',
     'products',
+    'place-order',
     'product',
     'product-detail',
     'reviews',
@@ -339,7 +341,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleAddToCart = (product: Product, quantity = 1) => {
+  const handleAddToCart = (product: Product, quantity = 1, openCart = true) => {
     setCartItems((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
@@ -349,7 +351,7 @@ export default function App() {
       }
       return [...prev, { product, quantity }];
     });
-    setCartOpen(true);
+    if (openCart) setCartOpen(true);
     trackAnalyticsEvent('add_to_cart', {
       currency: 'USD',
       value: product.price * quantity,
@@ -365,7 +367,7 @@ export default function App() {
   };
 
   const handleOrderNow = (product: Product, quantity = 1) => {
-    handleAddToCart(product, quantity);
+    handleAddToCart(product, quantity, false);
     handleNavigate('checkout');
   };
 
@@ -512,6 +514,16 @@ export default function App() {
             onSearchChange={setSearchQuery}
             onSelectProduct={handleSelectProduct}
             onAddToCart={handleAddToCart}
+            onNavigate={handleNavigate}
+          />
+        );
+      case 'place-order':
+        return (
+          <PlaceOrderPage
+            products={products}
+            isLoading={isLoading}
+            cartItems={cartItems}
+            onAddToCart={(product, quantity) => handleAddToCart(product, quantity, false)}
             onNavigate={handleNavigate}
           />
         );
