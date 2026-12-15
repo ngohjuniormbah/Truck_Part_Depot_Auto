@@ -167,7 +167,7 @@ export const PlaceOrderPage: React.FC<PlaceOrderPageProps> = ({ onProceedToCheck
 
             <div className="flex flex-col gap-4 border-t border-neutral-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="max-w-xl text-xs leading-relaxed text-neutral-500">
-                A Depot Specialist will confirm availability, price, shipping, and payment with you before finalizing your order. You will not be charged on this page.
+                After you place the order, our team will contact you to discuss pricing, shipping, and payment. You will not be charged on this page.
               </p>
               <button
                 type="submit"
