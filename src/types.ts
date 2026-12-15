@@ -129,6 +129,7 @@ export type NavPage =
   | 'services'
   | 'about'
   | 'products'
+  | 'place-order'
   | 'product'
   | 'product-detail'
   | 'reviews'

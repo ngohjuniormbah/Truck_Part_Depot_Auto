@@ -7,6 +7,10 @@ export const PAGE_METADATA = {
     title: 'Heavy-Duty Truck Parts Catalog | Truck Parts Depot Auto',
     description: 'Browse heavy-duty truck parts by component, brand, engine and OEM number. Find diesel parts for Cummins, Powerstroke and Duramax applications.',
   },
+  'place-order': {
+    title: 'Place an Order | Truck Parts Depot Auto',
+    description: 'Search truck parts by name, OEM number, SKU, brand or engine, then add them to your order and continue to checkout.',
+  },
   services: {
     title: 'Truck Parts & Diesel Component Services | Truck Parts Depot Auto',
     description: 'Learn about truck parts sourcing and support for heavy-duty diesel applications from Truck Parts Depot Auto.',

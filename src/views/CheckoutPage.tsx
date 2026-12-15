@@ -284,10 +284,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           </p>
           <button
             type="button"
-            onClick={() => onNavigate('home')}
+            onClick={() => onNavigate('place-order')}
             className="mt-4 px-6 py-3 bg-white text-black font-bold text-xs uppercase tracking-wider rounded-lg hover:bg-neutral-200 transition-all cursor-pointer"
           >
-            Browse Catalog
+            Choose Parts
           </button>
         </div>
       </div>
