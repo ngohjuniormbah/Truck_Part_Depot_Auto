@@ -1,20 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { Lock } from 'lucide-react';
-import { CartItem, Order, OrderItem, NavPage, PaymentMethod } from '../types';
+import { CartItem, Order, OrderItem, PartRequest, NavPage, PaymentMethod } from '../types';
 import { ShimmerButton } from '../components/ShimmerButton';
 import { PAYMENT_OPTIONS, formatPaymentMethod } from '../utils/payment';
 import { api } from '../services/api';
 
 interface CheckoutPageProps {
   cartItems: CartItem[];
+  partRequest: PartRequest | null;
   onClearCart: () => void;
+  onClearPartRequest: () => void;
   onNavigate: (page: NavPage, initialTab?: 'products' | 'gallery' | 'reviews' | 'orders') => void;
   onOrderCreated: (order: Order) => void;
 }
 
 export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   cartItems,
+  partRequest,
   onClearCart,
+  onClearPartRequest,
   onNavigate,
   onOrderCreated,
 }) => {
@@ -52,20 +56,24 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }, []);
 
   // Calculations
+  const hasPartRequest = Boolean(partRequest);
   const partsSubtotal = cartItems.reduce((acc, i) => acc + i.product.price * i.quantity, 0);
   const coreTotal = cartItems.reduce((acc, i) => acc + (i.product.coreDeposit || 0) * i.quantity, 0);
   let shippingFee = 0;
-  if (shippingMethod === 'standard') {
+  if (!hasPartRequest && shippingMethod === 'standard') {
     shippingFee = partsSubtotal > 500 ? 0 : 35.0;
-  } else if (shippingMethod === 'express') {
+  } else if (!hasPartRequest && shippingMethod === 'express') {
     shippingFee = 0; // Has extra cost, coordinated with customer upon order review
   }
-  const tax = Math.round(partsSubtotal * 0.0725 * 100) / 100;
-  const grandTotal = Math.round((partsSubtotal + coreTotal + shippingFee + tax) * 100) / 100;
+  const tax = hasPartRequest ? 0 : Math.round(partsSubtotal * 0.0725 * 100) / 100;
+  const grandTotal = hasPartRequest
+    ? 0
+    : Math.round((partsSubtotal + coreTotal + shippingFee + tax) * 100) / 100;
+  const confirmedHasPendingQuote = Boolean(confirmedOrder?.items.some((item) => item.pricePending));
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (cartItems.length === 0) return;
+    if (cartItems.length === 0 && !partRequest) return;
     if (!customerName || !customerEmail || !street || !city || !zip) return;
     setSubmitting(true);
     setOrderError('');
@@ -81,6 +89,39 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         quantity: item.quantity,
         coreDeposit: item.product.coreDeposit || 0,
       }));
+
+      if (partRequest) {
+        orderItems.push({
+          productId: 'REQUEST-' + Date.now(),
+          productName: partRequest.partName,
+          name: partRequest.partName,
+          brand: partRequest.truckMake,
+          oemNumber: partRequest.oemNumber || 'Not provided',
+          price: 0,
+          quantity: partRequest.quantity,
+          coreDeposit: 0,
+          pricePending: true,
+          partRequest,
+        });
+      }
+
+      const requestSummary = partRequest
+        ? [
+            'Custom part request',
+            'Part: ' + partRequest.partName,
+            'Quantity: ' + partRequest.quantity,
+            'Truck: ' + [partRequest.truckYear, partRequest.truckMake, partRequest.truckModel].filter(Boolean).join(' '),
+            'Engine: ' + (partRequest.engine || 'not provided'),
+            'OEM/part number: ' + (partRequest.oemNumber || 'not provided'),
+            'Other details: ' + (partRequest.details || 'none'),
+            'Price and availability pending confirmation',
+          ].join('; ')
+        : '';
+      const checkoutSummary =
+        'Payment: ' + formatPaymentMethod(paymentMethod) +
+        (paymentAccountInfo ? ' (' + paymentAccountInfo + ')' : '') +
+        ' | Shipping: ' + (shippingMethod === 'express' ? 'Express 1-Day (Has Extra Cost)' : 'Standard 1-2 Days') +
+        ' | Notes: ' + notes;
 
       const payload: Partial<Order> = {
         id: `ORD-${Math.floor(10000 + Math.random() * 90000)}`,
@@ -102,21 +143,20 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         coreDepositTotal: coreTotal,
         shippingFee,
         tax,
-        total: grandTotal,
+        total: hasPartRequest ? 0 : grandTotal,
         paymentMethod,
         paymentAccountInfo,
         paymentStatus: 'Pending Verification',
         orderStatus: 'Pending',
         trackingNumber: `TDP-${Math.floor(1000000 + Math.random() * 9000000)}-${state}`,
-        notes: `Payment: ${formatPaymentMethod(paymentMethod)}${
-          paymentAccountInfo ? ` (${paymentAccountInfo})` : ''
-        } | Shipping: ${shippingMethod === 'express' ? 'Express 1-Day (Has Extra Cost)' : 'Standard 1-2 Days'} | Notes: ${notes}`,
+        notes: [requestSummary, checkoutSummary].filter(Boolean).join(' | '),
       };
 
       const orderData = await api.createOrder(payload);
       setConfirmedOrder(orderData);
       onOrderCreated(orderData);
       onClearCart();
+      onClearPartRequest();
     } catch (err) {
       console.error('Failed to create order via API:', err);
       setOrderError('We could not save your order. Please check your connection and try again.');
@@ -132,13 +172,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         <div className="max-w-3xl mx-auto px-4 sm:px-6 space-y-6">
           <div className="p-6 sm:p-8 rounded-2xl bg-neutral-950 border border-neutral-800 text-center space-y-4">
             <span className="text-xs uppercase tracking-widest text-neutral-400 font-semibold">
-              Order Confirmed
+              {confirmedHasPendingQuote ? 'Request Received' : 'Order Confirmed'}
             </span>
             <h1 className="text-2xl sm:text-3xl font-black text-white">
-              Thank You For Your Order
+              {confirmedHasPendingQuote ? 'Thank You. We’ve Received Your Part Request.' : 'Thank You For Your Order'}
             </h1>
             <p className="text-xs sm:text-sm text-neutral-400 max-w-md mx-auto">
-              Your order #{confirmedOrder.id} has been received and scheduled for dispatch. A confirmation receipt has been sent to <strong className="text-white">{confirmedOrder.customerEmail}</strong>.
+              {confirmedHasPendingQuote
+                ? <>Your part request #{confirmedOrder.id} has been received. A Depot Specialist will confirm availability, price, and shipping before payment. We’ll contact you at <strong className="text-white">{confirmedOrder.customerEmail}</strong>.</>
+                : <>Your order #{confirmedOrder.id} has been received and scheduled for dispatch. A confirmation receipt has been sent to <strong className="text-white">{confirmedOrder.customerEmail}</strong>.</>}
             </p>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 p-4 bg-neutral-900 rounded-xl border border-neutral-800 text-left mt-6">
@@ -147,19 +189,29 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 <div className="text-xs font-mono font-bold text-white">{confirmedOrder.id}</div>
               </div>
               <div>
-                <span className="text-[10px] text-neutral-400 uppercase font-semibold">Tracking #</span>
-                <div className="text-xs font-mono font-bold text-white">{confirmedOrder.trackingNumber}</div>
+                <span className="text-[10px] text-neutral-400 uppercase font-semibold">
+                  {confirmedHasPendingQuote ? 'Request Status' : 'Tracking #'}
+                </span>
+                <div className="text-xs font-mono font-bold text-white">
+                  {confirmedHasPendingQuote ? 'Price pending' : confirmedOrder.trackingNumber}
+                </div>
               </div>
               <div>
-                <span className="text-[10px] text-neutral-400 uppercase font-semibold">Payment Method</span>
+                <span className="text-[10px] text-neutral-400 uppercase font-semibold">
+                  {confirmedHasPendingQuote ? 'Payment Preference' : 'Payment Method'}
+                </span>
                 <div className="text-xs font-bold text-white">{formatPaymentMethod(confirmedOrder.paymentMethod)}</div>
                 {confirmedOrder.paymentAccountInfo && (
                   <div className="text-[10px] text-neutral-400 font-mono truncate">{confirmedOrder.paymentAccountInfo}</div>
                 )}
               </div>
               <div>
-                <span className="text-[10px] text-neutral-400 uppercase font-semibold">Order Total</span>
-                <div className="text-xs font-black text-white">${confirmedOrder.total.toLocaleString()}</div>
+                <span className="text-[10px] text-neutral-400 uppercase font-semibold">
+                  {confirmedHasPendingQuote ? 'Final Total' : 'Order Total'}
+                </span>
+                <div className="text-xs font-black text-white">
+                  {confirmedHasPendingQuote ? 'Pending quote' : '$' + confirmedOrder.total.toLocaleString()}
+                </div>
               </div>
             </div>
 
@@ -167,17 +219,18 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             <div className="p-4 rounded-xl bg-neutral-900 border border-neutral-800 text-left text-xs space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-white">
-                  Payment Method: {formatPaymentMethod(confirmedOrder.paymentMethod)}
+                  {confirmedHasPendingQuote
+                    ? 'Next Step: Price and Availability Confirmation'
+                    : 'Payment Method: ' + formatPaymentMethod(confirmedOrder.paymentMethod)}
                 </span>
                 <span className="text-[10px] px-2 py-0.5 rounded bg-neutral-800 text-neutral-300 font-mono">
-                  Instructions Being Sent
+                  {confirmedHasPendingQuote ? 'No payment due yet' : 'Instructions Being Sent'}
                 </span>
               </div>
               <p className="text-neutral-300 text-xs leading-relaxed">
-                The payment instructions will be sent to you after the order is received on how to pay. Our team will contact you directly at{' '}
-                <strong className="text-white">{confirmedOrder.customerPhone || confirmedOrder.customerEmail}</strong>{' '}
-                to confirm truck specifications, shipping details, and finalize your payment via{' '}
-                <strong className="text-white">{formatPaymentMethod(confirmedOrder.paymentMethod)}</strong>.
+                {confirmedHasPendingQuote
+                  ? <>Our team will contact you at <strong className="text-white">{confirmedOrder.customerPhone || confirmedOrder.customerEmail}</strong> to confirm the requested part, final price, shipping, and payment. You will not be charged until you approve the confirmed total.</>
+                  : <>The payment instructions will be sent to you after the order is received on how to pay. Our team will contact you directly at <strong className="text-white">{confirmedOrder.customerPhone || confirmedOrder.customerEmail}</strong> to confirm truck specifications, shipping details, and finalize your payment via <strong className="text-white">{formatPaymentMethod(confirmedOrder.paymentMethod)}</strong>.</>}
               </p>
             </div>
 
@@ -205,10 +258,17 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     <div className="text-neutral-400 text-[11px]">
                       {item.brand} &bull; OEM: {item.oemNumber} &bull; Qty: {item.quantity}
                     </div>
+                    {item.partRequest && (
+                      <div className="mt-1 text-[11px] text-neutral-400">
+                        Truck: {[item.partRequest.truckYear, item.partRequest.truckMake, item.partRequest.truckModel].filter(Boolean).join(' ')}
+                        {item.partRequest.engine ? ' • ' + item.partRequest.engine : ''}
+                        {item.partRequest.details && <div>Details: {item.partRequest.details}</div>}
+                      </div>
+                    )}
                   </div>
                   <div className="text-right">
                     <div className="font-bold text-white">
-                      ${(item.price * item.quantity).toLocaleString()}
+                      {item.pricePending ? 'Price to be confirmed' : '$' + (item.price * item.quantity).toLocaleString()}
                     </div>
                     {item.coreDeposit > 0 && (
                       <div className="text-[10px] text-neutral-400">
@@ -222,9 +282,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
             <div className="border-t border-neutral-900 pt-4 space-y-2 text-xs text-neutral-400">
               <div className="flex justify-between">
-                <span>Parts Subtotal:</span>
+                <span>{confirmedHasPendingQuote ? 'Catalog Parts Subtotal:' : 'Parts Subtotal:'}</span>
                 <span className="text-white">${confirmedOrder.subtotal.toLocaleString()}</span>
               </div>
+              {confirmedHasPendingQuote && (
+                <div className="flex justify-between">
+                  <span>Requested part price:</span>
+                  <span className="text-white">To be confirmed</span>
+                </div>
+              )}
               {confirmedOrder.coreDepositTotal > 0 && (
                 <div className="flex justify-between">
                   <span>Core Deposit:</span>
@@ -232,9 +298,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 </div>
               )}
               <div className="flex justify-between">
-                <span>Shipping ({confirmedOrder.shippingMethod === 'express' ? 'Express 1 Day' : 'Standard 1–2 Days'}):</span>
+                <span>Shipping {confirmedHasPendingQuote ? '(estimate)' : `(${confirmedOrder.shippingMethod === 'express' ? 'Express 1 Day' : 'Standard 1–2 Days'})`}:</span>
                 <span className="text-white font-medium">
-                  {confirmedOrder.shippingMethod === 'express'
+                  {confirmedHasPendingQuote
+                    ? 'To be confirmed'
+                    : confirmedOrder.shippingMethod === 'express'
                     ? 'Has Extra Cost'
                     : confirmedOrder.shippingFee === 0
                     ? 'FREE'
@@ -243,11 +311,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               </div>
               <div className="flex justify-between">
                 <span>Estimated Tax:</span>
-                <span className="text-white">${confirmedOrder.tax.toLocaleString()}</span>
+                <span className="text-white">{confirmedHasPendingQuote ? 'To be confirmed' : '$' + confirmedOrder.tax.toLocaleString()}</span>
               </div>
               <div className="flex justify-between text-sm font-bold text-white pt-2 border-t border-neutral-800">
-                <span>Total:</span>
-                <span>${confirmedOrder.total.toLocaleString()}</span>
+                <span>{confirmedHasPendingQuote ? 'Final Total:' : 'Total:'}</span>
+                <span>{confirmedHasPendingQuote ? 'Pending quote' : '$' + confirmedOrder.total.toLocaleString()}</span>
               </div>
             </div>
 
@@ -274,7 +342,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }
 
   // If cart is empty
-  if (cartItems.length === 0) {
+  if (cartItems.length === 0 && !partRequest) {
     return (
       <div className="bg-black text-white py-20 text-center">
         <div className="max-w-md mx-auto px-4 space-y-4">
@@ -609,7 +677,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           {/* Right: Order Summary */}
           <div className="lg:col-span-5 bg-neutral-950 border border-neutral-800 rounded-xl p-5 sm:p-7 space-y-5 lg:sticky lg:top-24">
             <h2 className="text-base font-bold text-white border-b border-neutral-800/80 pb-3">
-              Order Summary ({cartItems.length})
+              Order Summary ({cartItems.length + (partRequest ? 1 : 0)})
             </h2>
 
             {/* Cart Items List */}
@@ -641,12 +709,33 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   </div>
                 </div>
               ))}
+              {partRequest && (
+                <div className="py-3 flex gap-3 text-xs">
+                  <div className="w-12 h-12 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center shrink-0">
+                    <Lock className="w-4 h-4 text-neutral-400" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-white">{partRequest.partName}</div>
+                    <div className="text-[11px] text-neutral-400">
+                      {partRequest.truckYear} {partRequest.truckMake} {partRequest.truckModel}
+                      {partRequest.engine ? ' • ' + partRequest.engine : ''}
+                    </div>
+                    <div className="text-[11px] text-neutral-400">
+                      Qty: {partRequest.quantity} &bull; OEM: {partRequest.oemNumber || 'Not provided'}
+                    </div>
+                    {partRequest.details && (
+                      <div className="mt-1 text-[11px] text-neutral-400">{partRequest.details}</div>
+                    )}
+                    <div className="mt-1 font-semibold text-amber-300">Price to be confirmed</div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Price Calculations */}
             <div className="border-t border-neutral-900 pt-4 space-y-2 text-xs text-neutral-400">
               <div className="flex justify-between">
-                <span>Parts Subtotal:</span>
+                <span>{hasPartRequest ? 'Catalog Parts Subtotal:' : 'Parts Subtotal:'}</span>
                 <span className="text-white font-medium">${partsSubtotal.toLocaleString()}</span>
               </div>
               {coreTotal > 0 && (
@@ -658,7 +747,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="flex justify-between">
                 <span>Shipping ({shippingMethod === 'express' ? 'Express 1 Day' : 'Standard 1–2 Days'}):</span>
                 <span className="text-white font-medium">
-                  {shippingMethod === 'express'
+                  {hasPartRequest
+                    ? 'To be confirmed'
+                    : shippingMethod === 'express'
                     ? 'Has Extra Cost'
                     : shippingFee === 0
                     ? 'FREE'
@@ -667,11 +758,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               </div>
               <div className="flex justify-between">
                 <span>Estimated Sales Tax:</span>
-                <span className="text-white font-medium">${tax.toFixed(2)}</span>
+                <span className="text-white font-medium">{hasPartRequest ? 'To be confirmed' : '$' + tax.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-base font-black text-white pt-3 border-t border-neutral-800">
-                <span>Total Due:</span>
-                <span>${grandTotal.toLocaleString()}</span>
+                <span>{hasPartRequest ? 'Final Total:' : 'Total Due:'}</span>
+                <span>{hasPartRequest ? 'Pending quote' : '$' + grandTotal.toLocaleString()}</span>
               </div>
             </div>
 
@@ -693,7 +784,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             </ShimmerButton>
 
             <p className="text-[11px] text-center text-neutral-400 leading-normal">
-              No online charge today. Our team will contact you directly to confirm part details and coordinate payment.
+              {hasPartRequest
+                ? 'No online charge today. Our team will confirm the requested part, price, shipping, and payment before finalizing your order.'
+                : 'No online charge today. Our team will contact you directly to confirm part details and coordinate payment.'}
             </p>
           </div>
         </form>
