@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Product,
   CartItem,
+  PartRequest,
   Order,
   Review,
   GalleryItem,
@@ -280,6 +281,23 @@ export default function App() {
     }
   });
   const [cartOpen, setCartOpen] = useState(false);
+  const [partRequest, setPartRequest] = useState<PartRequest | null>(() => {
+    try {
+      if (typeof window === 'undefined') return null;
+      const saved = sessionStorage.getItem('tpd_part_request');
+      const parsed = saved ? JSON.parse(saved) : null;
+      return parsed && typeof parsed.partName === 'string' ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (partRequest) sessionStorage.setItem('tpd_part_request', JSON.stringify(partRequest));
+      else sessionStorage.removeItem('tpd_part_request');
+    } catch {}
+  }, [partRequest]);
 
   useEffect(() => {
     try {
@@ -290,7 +308,7 @@ export default function App() {
   const handleNavigate = (page: NavPage, initialTab?: 'products' | 'gallery' | 'reviews' | 'orders') => {
     setCurrentPage(page);
     if (initialTab) setAdminInitialTab(initialTab);
-    if (page === 'checkout') {
+    if (page === 'checkout' && cartItems.length > 0) {
       trackAnalyticsEvent('begin_checkout', {
         currency: 'USD',
         value: cartItems.reduce((total, item) => total + item.product.price * item.quantity, 0),
@@ -388,6 +406,12 @@ export default function App() {
   const handleClearCart = () => setCartItems([]);
 
   const handleProceedToCheckout = () => {
+    setCartOpen(false);
+    handleNavigate('checkout');
+  };
+
+  const handleSubmitPartRequest = (request: PartRequest) => {
+    setPartRequest(request);
     setCartOpen(false);
     handleNavigate('checkout');
   };
@@ -519,13 +543,7 @@ export default function App() {
         );
       case 'place-order':
         return (
-          <PlaceOrderPage
-            products={products}
-            isLoading={isLoading}
-            cartItems={cartItems}
-            onAddToCart={(product, quantity) => handleAddToCart(product, quantity, false)}
-            onNavigate={handleNavigate}
-          />
+          <PlaceOrderPage onProceedToCheckout={handleSubmitPartRequest} />
         );
       case 'product':
       case 'product-detail':
@@ -570,7 +588,9 @@ export default function App() {
         return (
           <CheckoutPage
             cartItems={cartItems}
+            partRequest={partRequest}
             onClearCart={handleClearCart}
+            onClearPartRequest={() => setPartRequest(null)}
             onNavigate={handleNavigate}
             onOrderCreated={handleOrderCreated}
           />

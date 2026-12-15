@@ -258,10 +258,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ? 'bg-neutral-800 text-white'
                   : 'bg-neutral-950 text-white hover:bg-neutral-800'
               }`}
-              aria-label="Place an order"
+              aria-label="Order Now"
             >
-              <span className="sm:hidden">Order</span>
-              <span className="hidden sm:inline">Place Order</span>
+              <span>Order Now</span>
             </button>
             <button
               id="nav-cart-btn"

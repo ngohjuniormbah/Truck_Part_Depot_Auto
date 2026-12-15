@@ -38,6 +38,17 @@ export interface CartItem {
   quantity: number;
 }
 
+export interface PartRequest {
+  partName: string;
+  quantity: number;
+  oemNumber: string;
+  truckYear: string;
+  truckMake: string;
+  truckModel: string;
+  engine: string;
+  details: string;
+}
+
 export interface OrderItem {
   productId: string;
   productName: string;
@@ -48,6 +59,8 @@ export interface OrderItem {
   price: number;
   quantity: number;
   coreDeposit: number;
+  pricePending?: boolean;
+  partRequest?: PartRequest;
 }
 
 export type OrderStatus = 'Pending' | 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled';

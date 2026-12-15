@@ -1038,7 +1038,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             </span>
                           </div>
                           <p className={`text-xs truncate mt-0.5 ${isOpened ? 'text-neutral-600' : 'text-neutral-400'}`}>
-                            {itemSummary} &bull; ${order.total.toFixed(2)} &bull; {formatPaymentMethod(order.paymentMethod)} &bull;{' '}
+                            {itemSummary} &bull; {order.items.some((item) => item.pricePending) ? 'Quote pending' : '$' + order.total.toFixed(2)} &bull; {formatPaymentMethod(order.paymentMethod)} &bull;{' '}
                             <span className={`font-semibold ${isOpened ? 'text-neutral-900' : 'text-neutral-200'}`}>
                               {order.orderStatus}
                             </span>
@@ -1166,9 +1166,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                     <span className="text-neutral-500 text-[11px]">
                                       Qty: {item.quantity} {item.oemNumber ? `&bull; OEM: ${item.oemNumber}` : ''}
                                     </span>
+                                    {item.partRequest && (
+                                      <span className="mt-1 block text-[11px] text-neutral-600">
+                                        Truck: {[item.partRequest.truckYear, item.partRequest.truckMake, item.partRequest.truckModel].filter(Boolean).join(' ')}
+                                        {item.partRequest.engine ? ' • ' + item.partRequest.engine : ''}
+                                        {item.partRequest.details && <><br />Details: {item.partRequest.details}</>}
+                                      </span>
+                                    )}
                                   </div>
                                   <span className="font-mono font-bold text-neutral-950 text-sm">
-                                    ${(item.price * item.quantity).toFixed(2)}
+                                    {item.pricePending ? 'Quote pending' : '$' + (item.price * item.quantity).toFixed(2)}
                                   </span>
                                 </div>
                               ))}

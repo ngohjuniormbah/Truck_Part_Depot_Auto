@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
     // This prevents a client from generating a notification for a fake order.
     const { data: storedOrder, error: orderError } = await supabase
       .from('orders')
-      .select('id, customer_name, total')
+      .select('id, customer_name, total, items')
       .eq('id', order.id)
       .maybeSingle();
 
@@ -65,7 +65,11 @@ Deno.serve(async (req) => {
 
     if (queryError) throw queryError;
 
-    const body = `Order #${storedOrder.id} from ${storedOrder.customer_name || 'Customer'} for $${Number(storedOrder.total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}.`;
+    const quotePending = Array.isArray(storedOrder.items) &&
+      storedOrder.items.some((item: { pricePending?: boolean }) => item?.pricePending);
+    const body = quotePending
+      ? `Order #${storedOrder.id} from ${storedOrder.customer_name || 'Customer'} includes a part request awaiting a quote.`
+      : `Order #${storedOrder.id} from ${storedOrder.customer_name || 'Customer'} for ${Number(storedOrder.total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}.`;
     const payload = JSON.stringify({
       title: 'New Depot Order Received',
       body,
