@@ -247,6 +247,23 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Right Action: Cart & Mobile Menu */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
+              id="nav-place-order-btn"
+              type="button"
+              onClick={() => {
+                onNavigate('place-order');
+                setMobileMenuOpen(false);
+              }}
+              className={`min-h-[40px] px-2.5 sm:px-3.5 rounded-lg text-[10px] sm:text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                currentPage === 'place-order'
+                  ? 'bg-neutral-800 text-white'
+                  : 'bg-neutral-950 text-white hover:bg-neutral-800'
+              }`}
+              aria-label="Place an order"
+            >
+              <span className="sm:hidden">Order</span>
+              <span className="hidden sm:inline">Place Order</span>
+            </button>
+            <button
               id="nav-cart-btn"
               type="button"
               onClick={onOpenCart}
