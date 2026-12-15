@@ -179,7 +179,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             </h1>
             <p className="text-xs sm:text-sm text-neutral-400 max-w-md mx-auto">
               {confirmedHasPendingQuote
-                ? <>Your part request #{confirmedOrder.id} has been received. A Depot Specialist will confirm availability, price, and shipping before payment. We’ll contact you at <strong className="text-white">{confirmedOrder.customerEmail}</strong>.</>
+                ? <>Your part request #{confirmedOrder.id} has been received. Our team will contact you at <strong className="text-white">{confirmedOrder.customerEmail}</strong> to discuss the requested part, price, and shipping.</>
                 : <>Your order #{confirmedOrder.id} has been received and scheduled for dispatch. A confirmation receipt has been sent to <strong className="text-white">{confirmedOrder.customerEmail}</strong>.</>}
             </p>
 
@@ -193,7 +193,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   {confirmedHasPendingQuote ? 'Request Status' : 'Tracking #'}
                 </span>
                 <div className="text-xs font-mono font-bold text-white">
-                  {confirmedHasPendingQuote ? 'Price pending' : confirmedOrder.trackingNumber}
+                  {confirmedHasPendingQuote ? 'Request received' : confirmedOrder.trackingNumber}
                 </div>
               </div>
               <div>
@@ -207,10 +207,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               </div>
               <div>
                 <span className="text-[10px] text-neutral-400 uppercase font-semibold">
-                  {confirmedHasPendingQuote ? 'Final Total' : 'Order Total'}
+                  {confirmedHasPendingQuote ? 'Next Step' : 'Order Total'}
                 </span>
                 <div className="text-xs font-black text-white">
-                  {confirmedHasPendingQuote ? 'Pending quote' : '$' + confirmedOrder.total.toLocaleString()}
+                  {confirmedHasPendingQuote ? 'We’ll contact you' : '$' + confirmedOrder.total.toLocaleString()}
                 </div>
               </div>
             </div>
@@ -220,7 +220,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="flex items-center justify-between">
                 <span className="font-bold text-white">
                   {confirmedHasPendingQuote
-                    ? 'Next Step: Price and Availability Confirmation'
+                    ? 'Next Step: Our team will contact you'
                     : 'Payment Method: ' + formatPaymentMethod(confirmedOrder.paymentMethod)}
                 </span>
                 <span className="text-[10px] px-2 py-0.5 rounded bg-neutral-800 text-neutral-300 font-mono">
@@ -229,7 +229,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               </div>
               <p className="text-neutral-300 text-xs leading-relaxed">
                 {confirmedHasPendingQuote
-                  ? <>Our team will contact you at <strong className="text-white">{confirmedOrder.customerPhone || confirmedOrder.customerEmail}</strong> to confirm the requested part, final price, shipping, and payment. You will not be charged until you approve the confirmed total.</>
+                  ? <>Our team will contact you at <strong className="text-white">{confirmedOrder.customerPhone || confirmedOrder.customerEmail}</strong> to discuss the price, shipping, and payment after you place the order.</>
                   : <>The payment instructions will be sent to you after the order is received on how to pay. Our team will contact you directly at <strong className="text-white">{confirmedOrder.customerPhone || confirmedOrder.customerEmail}</strong> to confirm truck specifications, shipping details, and finalize your payment via <strong className="text-white">{formatPaymentMethod(confirmedOrder.paymentMethod)}</strong>.</>}
               </p>
             </div>
@@ -267,9 +267,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     )}
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-white">
-                      {item.pricePending ? 'Price to be confirmed' : '$' + (item.price * item.quantity).toLocaleString()}
-                    </div>
+                    {!item.pricePending && (
+                      <div className="font-bold text-white">
+                        {'$' + (item.price * item.quantity).toLocaleString()}
+                      </div>
+                    )}
                     {item.coreDeposit > 0 && (
                       <div className="text-[10px] text-neutral-400">
                         +${(item.coreDeposit * item.quantity).toLocaleString()} core
@@ -280,45 +282,44 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               ))}
             </div>
 
-            <div className="border-t border-neutral-900 pt-4 space-y-2 text-xs text-neutral-400">
-              <div className="flex justify-between">
-                <span>{confirmedHasPendingQuote ? 'Catalog Parts Subtotal:' : 'Parts Subtotal:'}</span>
-                <span className="text-white">${confirmedOrder.subtotal.toLocaleString()}</span>
+            {confirmedHasPendingQuote ? (
+              <div className="border-t border-neutral-900 pt-4">
+                <p className="text-xs leading-relaxed text-neutral-400">
+                  Our team will contact you to discuss pricing, shipping, and payment.
+                </p>
               </div>
-              {confirmedHasPendingQuote && (
+            ) : (
+              <div className="border-t border-neutral-900 pt-4 space-y-2 text-xs text-neutral-400">
                 <div className="flex justify-between">
-                  <span>Requested part price:</span>
-                  <span className="text-white">To be confirmed</span>
+                  <span>Parts Subtotal:</span>
+                  <span className="text-white">${confirmedOrder.subtotal.toLocaleString()}</span>
                 </div>
-              )}
-              {confirmedOrder.coreDepositTotal > 0 && (
+                {confirmedOrder.coreDepositTotal > 0 && (
+                  <div className="flex justify-between">
+                    <span>Core Deposit:</span>
+                    <span className="text-white">${confirmedOrder.coreDepositTotal.toLocaleString()}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
-                  <span>Core Deposit:</span>
-                  <span className="text-white">${confirmedOrder.coreDepositTotal.toLocaleString()}</span>
+                  <span>Shipping ({confirmedOrder.shippingMethod === 'express' ? 'Express 1 Day' : 'Standard 1–2 Days'}):</span>
+                  <span className="text-white font-medium">
+                    {confirmedOrder.shippingMethod === 'express'
+                      ? 'Has Extra Cost'
+                      : confirmedOrder.shippingFee === 0
+                      ? 'FREE'
+                      : `$${confirmedOrder.shippingFee.toFixed(2)}`}
+                  </span>
                 </div>
-              )}
-              <div className="flex justify-between">
-                <span>Shipping {confirmedHasPendingQuote ? '(estimate)' : `(${confirmedOrder.shippingMethod === 'express' ? 'Express 1 Day' : 'Standard 1–2 Days'})`}:</span>
-                <span className="text-white font-medium">
-                  {confirmedHasPendingQuote
-                    ? 'To be confirmed'
-                    : confirmedOrder.shippingMethod === 'express'
-                    ? 'Has Extra Cost'
-                    : confirmedOrder.shippingFee === 0
-                    ? 'FREE'
-                    : `$${confirmedOrder.shippingFee.toFixed(2)}`}
-                </span>
+                <div className="flex justify-between">
+                  <span>Estimated Tax:</span>
+                  <span className="text-white">${confirmedOrder.tax.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-sm font-bold text-white pt-2 border-t border-neutral-800">
+                  <span>Total:</span>
+                  <span>${confirmedOrder.total.toLocaleString()}</span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span>Estimated Tax:</span>
-                <span className="text-white">{confirmedHasPendingQuote ? 'To be confirmed' : '$' + confirmedOrder.tax.toLocaleString()}</span>
-              </div>
-              <div className="flex justify-between text-sm font-bold text-white pt-2 border-t border-neutral-800">
-                <span>{confirmedHasPendingQuote ? 'Final Total:' : 'Total:'}</span>
-                <span>{confirmedHasPendingQuote ? 'Pending quote' : '$' + confirmedOrder.total.toLocaleString()}</span>
-              </div>
-            </div>
-
+            )}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-neutral-800">
               <button
                 type="button"
@@ -726,45 +727,49 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     {partRequest.details && (
                       <div className="mt-1 text-[11px] text-neutral-400">{partRequest.details}</div>
                     )}
-                    <div className="mt-1 font-semibold text-amber-300">Price to be confirmed</div>
-                  </div>
+                    </div>
                 </div>
               )}
             </div>
 
-            {/* Price Calculations */}
-            <div className="border-t border-neutral-900 pt-4 space-y-2 text-xs text-neutral-400">
-              <div className="flex justify-between">
-                <span>{hasPartRequest ? 'Catalog Parts Subtotal:' : 'Parts Subtotal:'}</span>
-                <span className="text-white font-medium">${partsSubtotal.toLocaleString()}</span>
+            {hasPartRequest ? (
+              <div className="border-t border-neutral-900 pt-4">
+                <p className="text-xs leading-relaxed text-neutral-400">
+                  We’ll contact you after you place the order to discuss pricing, shipping, and payment.
+                </p>
               </div>
-              {coreTotal > 0 && (
+            ) : (
+              <div className="border-t border-neutral-900 pt-4 space-y-2 text-xs text-neutral-400">
                 <div className="flex justify-between">
-                  <span>Refundable Core Deposit:</span>
-                  <span className="text-white font-medium">${coreTotal.toLocaleString()}</span>
+                  <span>Parts Subtotal:</span>
+                  <span className="text-white font-medium">${partsSubtotal.toLocaleString()}</span>
                 </div>
-              )}
-              <div className="flex justify-between">
-                <span>Shipping ({shippingMethod === 'express' ? 'Express 1 Day' : 'Standard 1–2 Days'}):</span>
-                <span className="text-white font-medium">
-                  {hasPartRequest
-                    ? 'To be confirmed'
-                    : shippingMethod === 'express'
-                    ? 'Has Extra Cost'
-                    : shippingFee === 0
-                    ? 'FREE'
-                    : `$${shippingFee.toFixed(2)}`}
-                </span>
+                {coreTotal > 0 && (
+                  <div className="flex justify-between">
+                    <span>Refundable Core Deposit:</span>
+                    <span className="text-white font-medium">${coreTotal.toLocaleString()}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span>Shipping ({shippingMethod === 'express' ? 'Express 1 Day' : 'Standard 1–2 Days'}):</span>
+                  <span className="text-white font-medium">
+                    {shippingMethod === 'express'
+                      ? 'Has Extra Cost'
+                      : shippingFee === 0
+                      ? 'FREE'
+                      : `$${shippingFee.toFixed(2)}`}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Estimated Sales Tax:</span>
+                  <span className="text-white font-medium">${tax.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-base font-black text-white pt-3 border-t border-neutral-800">
+                  <span>Total Due:</span>
+                  <span>${grandTotal.toLocaleString()}</span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span>Estimated Sales Tax:</span>
-                <span className="text-white font-medium">{hasPartRequest ? 'To be confirmed' : '$' + tax.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-base font-black text-white pt-3 border-t border-neutral-800">
-                <span>{hasPartRequest ? 'Final Total:' : 'Total Due:'}</span>
-                <span>{hasPartRequest ? 'Pending quote' : '$' + grandTotal.toLocaleString()}</span>
-              </div>
-            </div>
+            )}
 
             {orderError && (
               <p className="text-xs text-red-400 text-center leading-relaxed" role="alert">
@@ -785,7 +790,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
             <p className="text-[11px] text-center text-neutral-400 leading-normal">
               {hasPartRequest
-                ? 'No online charge today. Our team will confirm the requested part, price, shipping, and payment before finalizing your order.'
+                ? 'No online charge today. Our team will contact you after you place the order to discuss pricing, shipping, and payment.'
                 : 'No online charge today. Our team will contact you directly to confirm part details and coordinate payment.'}
             </p>
           </div>
