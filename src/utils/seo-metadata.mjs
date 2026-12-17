@@ -49,7 +49,7 @@ export function getProductTitle(product) {
   const name = String(product.name || 'Truck Part').trim();
   const brand = String(product.brand || 'Diesel').trim();
   const identifier = String(product.sku || product.id || '').trim();
-  const sku = identifier ? ' | SKU ' + identifier : '';
+  const sku = identifier ? ' | ' + (/^sku[\s#:-]/i.test(identifier) ? identifier : 'SKU ' + identifier) : '';
   return name + ' | ' + brand + ' Truck Parts' + sku + ' | Truck Parts Depot Auto';
 }
 
@@ -59,7 +59,7 @@ export function getProductDescription(product) {
   const yearRange = product.yearRange || product.year_range;
   const candidates = [
     product.name,
-    identifier ? 'SKU ' + identifier : '',
+    identifier ? (/^sku[\s#:-]/i.test(identifier) ? identifier : 'SKU ' + identifier) : '',
     product.brand,
     product.model,
     yearRange,
