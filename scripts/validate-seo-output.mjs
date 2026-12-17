@@ -63,4 +63,20 @@ for (const entry of entries) {
   }
 }
 
-console.log('SEO output validation passed. Static routes: ' + required.length + '; prerendered product pages: ' + prerenderedProducts + '.');
+const productUrls = sitemapUrls.filter((url) => {
+  const pathname = new URL(url).pathname;
+  return pathname.startsWith('/products/') && pathname !== '/products/';
+});
+const productCatalog = await readFile(resolve(productsRoot, 'index.html'), 'utf8');
+for (const url of productUrls) {
+  const pathname = new URL(url).pathname;
+  if (!productCatalog.includes('href="' + pathname + '"')) {
+    throw new Error('Product sitemap URL is missing an internal catalog link: ' + url);
+  }
+}
+
+console.log(
+  'SEO output validation passed. Static routes: ' + required.length +
+  '; prerendered product pages: ' + prerenderedProducts +
+  '; product URLs linked from catalog: ' + productUrls.length + '.'
+);

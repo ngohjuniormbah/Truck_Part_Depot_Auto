@@ -62,6 +62,37 @@ function buildStaticRouteHtml(template, route) {
   return html;
 }
 
+function buildProductCatalogHtml(template, products) {
+  const productLinks = products
+    .filter((product) => product.id && product.name)
+    .map((product) => {
+      const details = [
+        product.brand,
+        product.model,
+        product.year_range,
+        product.oem_number ? 'OEM ' + product.oem_number : '',
+        product.sku ? 'SKU ' + product.sku : '',
+      ].filter(Boolean).join(' · ');
+      const path = getProductPath(product);
+      return '<li><a href="' + escapeHtml(path) + '">' + escapeHtml(product.name) + '</a>' +
+        (details ? '<p>' + escapeHtml(details) + '</p>' : '') + '</li>';
+    })
+    .join('\n');
+
+  const content = [
+    '<main id="prerendered-product-catalog" class="mx-auto max-w-7xl px-6 py-12">',
+    '<h1>Commercial Truck Parts Catalog</h1>',
+    '<p>Browse available truck parts by name, vehicle, year, OEM number and SKU. Select a part to view its details.</p>',
+    '<ul aria-label="Available truck parts">',
+    productLinks,
+    '</ul>',
+    '</main>',
+  ].join('\n');
+
+  return buildStaticRouteHtml(template, 'products')
+    .replace('<div id="root"></div>', '<div id="root">' + content + '</div>');
+}
+
 async function fetchProducts() {
   if (!supabaseUrl || !supabaseKey) {
     const message = 'Supabase public credentials missing: product prerender cannot run. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel.';
@@ -175,6 +206,13 @@ for (const route of pagePaths) {
 const products = await fetchProducts();
 if (process.env.VERCEL && products && products.length === 0) {
   throw new Error('The production product query returned zero rows. Refusing to deploy a product sitemap without product pages.');
+}
+if (products) {
+  await writeFile(
+    resolve(outputDir, 'products', 'index.html'),
+    buildProductCatalogHtml(template, products),
+    'utf8'
+  );
 }
 const sitemapUrls = new Set([
   SITE_URL + '/', ...pagePaths.filter((path) => path !== 'checkout' && path !== 'admin').map((path) => SITE_URL + '/' + path),
