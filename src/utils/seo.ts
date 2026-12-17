@@ -1,5 +1,5 @@
 import type { NavPage, Product } from '../types';
-import { PAGE_METADATA, type PageMetadata } from './seo-metadata.mjs';
+import { getProductDescription, getProductTitle, PAGE_METADATA, type PageMetadata } from './seo-metadata.mjs';
 import { getProductPath, slugify } from './seo-slugs.mjs';
 
 export { getProductPath, slugify } from './seo-slugs.mjs';
@@ -27,18 +27,49 @@ function setCanonical(url: string): void {
   link.href = url;
 }
 
+function setProductStructuredData(product: Product | null | undefined, page: NavPage): void {
+  const selector = 'script[data-seo-product-schema]';
+  let element = document.head.querySelector<HTMLScriptElement>(selector);
+  if (!product) {
+    if (page !== 'product-detail') element?.remove();
+    return;
+  }
+
+  if (!element) {
+    element = document.createElement('script');
+    element.type = 'application/ld+json';
+    element.setAttribute('data-seo-product-schema', '');
+    document.head.appendChild(element);
+  }
+  const imageCandidates = [...(product.images || []), product.image].filter((image) => /^https?:\/\//i.test(image || ''));
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: product.description || getProductDescription(product),
+    image: [...new Set(imageCandidates)],
+    sku: product.sku || undefined,
+    mpn: product.oemNumber || undefined,
+    brand: product.brand ? { '@type': 'Brand', name: product.brand } : undefined,
+    category: product.category || undefined,
+    ...(Number(product.price) > 0 ? {
+      offers: {
+        '@type': 'Offer',
+        url: SITE_URL + getProductPath(product),
+        priceCurrency: 'USD',
+        price: Number(product.price).toFixed(2),
+        availability: product.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      },
+    } : {}),
+  };
+  element.textContent = JSON.stringify(schema);
+}
+
 export function updatePageMetadata(page: NavPage, product?: Product | null): void {
   const metadata: PageMetadata = product
     ? {
-        title: product.name + ' | ' + product.brand + ' Truck Parts | Truck Parts Depot Auto',
-        description: [
-          product.name,
-          product.brand,
-          product.model,
-          product.engine,
-          product.oemNumber ? 'OEM ' + product.oemNumber : '',
-          product.description,
-        ].filter(Boolean).join(' — '),
+        title: getProductTitle(product),
+        description: getProductDescription(product),
       }
     : page === 'product-detail'
       ? {
@@ -68,6 +99,7 @@ export function updatePageMetadata(page: NavPage, product?: Product | null): voi
   setMeta('name', 'twitter:title', metadata.title);
   setMeta('name', 'twitter:description', description);
   setCanonical(canonicalUrl);
+  setProductStructuredData(product, page);
 
   if (product?.image && /^https?:\/\//i.test(product.image)) {
     setMeta('property', 'og:image', product.image);

@@ -44,3 +44,38 @@ export const PAGE_METADATA = {
     description: 'Store administration.',
   },
 };
+
+export function getProductTitle(product) {
+  const name = String(product.name || 'Truck Part').trim();
+  const brand = String(product.brand || 'Diesel').trim();
+  const identifier = String(product.sku || product.id || '').trim();
+  const sku = identifier ? ' | SKU ' + identifier : '';
+  return name + ' | ' + brand + ' Truck Parts' + sku + ' | Truck Parts Depot Auto';
+}
+
+export function getProductDescription(product) {
+  const identifier = String(product.sku || product.id || '').trim();
+  const oemNumber = product.oemNumber || product.oem_number;
+  const yearRange = product.yearRange || product.year_range;
+  const candidates = [
+    product.name,
+    identifier ? 'SKU ' + identifier : '',
+    product.brand,
+    product.model,
+    yearRange,
+    product.engine,
+    oemNumber ? 'OEM ' + oemNumber : '',
+    product.description,
+  ];
+  const seen = new Set();
+  const parts = candidates
+    .map((part) => String(part || '').replace(/\s+/g, ' ').trim())
+    .filter((part) => {
+      const key = part.toLowerCase();
+      if (!part || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  const value = parts.join(' — ');
+  return value.length > 160 ? value.slice(0, 157).trimEnd() + '...' : value;
+}

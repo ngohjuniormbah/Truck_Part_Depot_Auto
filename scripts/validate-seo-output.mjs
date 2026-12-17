@@ -45,17 +45,34 @@ if (sitemap.includes('/checkout') || sitemap.includes('/admin')) {
 const productsRoot = resolve(dist, 'products');
 const entries = await readdir(productsRoot, { withFileTypes: true });
 let prerenderedProducts = 0;
+const productTitles = new Set();
+const productDescriptions = new Set();
 for (const entry of entries) {
   if (!entry.isDirectory()) continue;
   const file = resolve(productsRoot, entry.name, 'index.html');
   try {
     const html = await readFile(file, 'utf8');
-    if (!html.includes('application/ld+json') || !html.includes('itemtype="https://schema.org/Product"')) {
-      throw new Error('Product page missing structured data or visible Product markup: ' + entry.name);
+    const productSchemas = [...html.matchAll(/<script\s+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
+    if (productSchemas.length !== 1 || !productSchemas[0][0].includes('data-seo-product-schema')) {
+      throw new Error('Product page must contain exactly one tagged Product JSON-LD item: ' + entry.name);
     }
-    if (!html.includes('rel="canonical"') || !html.includes('<h1 itemprop="name">')) {
+    if (!html.includes('rel="canonical"') || !/<h1[^>]*>/.test(html) || /\bitemscope\b|\bitemtype=|\bitemprop=/.test(html)) {
       throw new Error('Product page missing canonical or server-rendered product heading: ' + entry.name);
     }
+    const schema = JSON.parse(productSchemas[0][1]);
+    if (schema['@type'] !== 'Product' || !schema.name) {
+      throw new Error('Product page JSON-LD does not describe a named Product: ' + entry.name);
+    }
+    const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.trim();
+    const description = html.match(/<meta\s+name="description"[^>]*content="([^"]*)"/i)?.[1]?.trim();
+    if (!title || productTitles.has(title)) {
+      throw new Error('Product page is missing a unique title: ' + entry.name);
+    }
+    if (!description || productDescriptions.has(description)) {
+      throw new Error('Product page is missing a unique description: ' + entry.name);
+    }
+    productTitles.add(title);
+    productDescriptions.add(description);
     prerenderedProducts += 1;
   } catch (error) {
     if (error?.code === 'ENOENT') continue;
