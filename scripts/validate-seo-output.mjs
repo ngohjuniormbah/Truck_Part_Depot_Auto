@@ -52,7 +52,14 @@ for (const entry of entries) {
   const file = resolve(productsRoot, entry.name, 'index.html');
   try {
     const html = await readFile(file, 'utf8');
-    const productSchemas = [...html.matchAll(/<script\s+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
+    const structuredDataScripts = [...html.matchAll(/<script\s+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
+    const productSchemas = structuredDataScripts.filter((match) => {
+      try {
+        return JSON.parse(match[1])['@type'] === 'Product';
+      } catch {
+        return false;
+      }
+    });
     if (productSchemas.length !== 1 || !productSchemas[0][0].includes('data-seo-product-schema')) {
       throw new Error('Product page must contain exactly one tagged Product JSON-LD item: ' + entry.name);
     }
