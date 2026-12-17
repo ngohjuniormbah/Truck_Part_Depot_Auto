@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import dotenv from 'dotenv';
 import { getProductPath } from '../src/utils/seo-slugs.mjs';
-import { PAGE_METADATA } from '../src/utils/seo-metadata.mjs';
+import { getProductDescription, getProductTitle, PAGE_METADATA } from '../src/utils/seo-metadata.mjs';
 
 dotenv.config({ path: ['.env.local', '.env'] });
 
@@ -21,16 +21,6 @@ function escapeHtml(value) {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char]);
 }
-
-function cleanDescription(product) {
-  const value = [
-    product.name, product.brand, product.model, product.engine,
-    product.oem_number ? 'OEM ' + product.oem_number : '',
-    product.description,
-  ].filter(Boolean).join(' — ').replace(/\s+/g, ' ').trim();
-  return value.length > 160 ? value.slice(0, 157).trimEnd() + '...' : value;
-}
-
 
 function replaceMetaTag(html, attribute, key, value) {
   const expression = new RegExp('<meta\\s+' + attribute + '="' + key + '"[\\s\\S]*?>', 'i');
@@ -129,8 +119,8 @@ async function fetchProducts() {
 function buildProductHtml(template, product) {
   const path = getProductPath(product);
   const canonical = SITE_URL + path;
-  const title = product.name + ' | ' + (product.brand || 'Diesel') + ' Truck Parts | Truck Parts Depot Auto';
-  const description = cleanDescription(product) || 'View product specifications and availability from Truck Parts Depot Auto.';
+  const title = getProductTitle(product);
+  const description = getProductDescription(product) || 'View product specifications and availability from Truck Parts Depot Auto.';
   const images = Array.isArray(product.images)
     ? product.images.filter((item) => typeof item === 'string' && /^https?:\/\//i.test(item))
     : [];
@@ -173,21 +163,21 @@ function buildProductHtml(template, product) {
   const content = [
     '<main id="prerendered-product" class="mx-auto max-w-5xl px-6 py-12">',
     '<nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/products">Products</a> / <span>' + escapeHtml(product.name) + '</span></nav>',
-    '<article itemscope itemtype="https://schema.org/Product">',
-    '<h1 itemprop="name">' + escapeHtml(product.name) + '</h1>',
-    product.brand ? '<p><strong>Brand:</strong> <span itemprop="brand">' + escapeHtml(product.brand) + '</span></p>' : '',
+    '<article>',
+    '<h1>' + escapeHtml(product.name) + '</h1>',
+    product.brand ? '<p><strong>Brand:</strong> ' + escapeHtml(product.brand) + '</p>' : '',
     product.model ? '<p><strong>Model:</strong> ' + escapeHtml(product.model) + '</p>' : '',
     product.engine ? '<p><strong>Engine:</strong> ' + escapeHtml(product.engine) + '</p>' : '',
-    product.oem_number ? '<p><strong>OEM number:</strong> <span itemprop="mpn">' + escapeHtml(product.oem_number) + '</span></p>' : '',
-    product.sku ? '<p><strong>SKU:</strong> <span itemprop="sku">' + escapeHtml(product.sku) + '</span></p>' : '',
-    image ? '<img src="' + escapeHtml(image) + '" alt="' + escapeHtml(product.name + ' ' + (product.brand || '') + ' truck part') + '" width="800" height="600" loading="eager" itemprop="image" />' : '',
-    product.description ? '<p itemprop="description">' + escapeHtml(product.description) + '</p>' : '',
+    product.oem_number ? '<p><strong>OEM number:</strong> ' + escapeHtml(product.oem_number) + '</p>' : '',
+    product.sku ? '<p><strong>SKU:</strong> ' + escapeHtml(product.sku) + '</p>' : '',
+    image ? '<img src="' + escapeHtml(image) + '" alt="' + escapeHtml(product.name + ' ' + (product.brand || '') + ' truck part') + '" width="800" height="600" loading="eager" />' : '',
+    product.description ? '<p>' + escapeHtml(product.description) + '</p>' : '',
     Number(product.price) > 0 ? '<p><strong>Price:</strong> $' + Number(product.price).toFixed(2) + ' USD</p>' : '',
     '<p><strong>Availability:</strong> ' + (product.in_stock === false ? 'Out of stock' : 'Contact us to confirm availability') + '</p>',
     '<p><a href="/products">Browse all truck parts</a> · <a href="/contact">Contact us about this part</a></p>',
     '</article></main>',
   ].join('');
-  const schemaTag = '<script type="application/ld+json">' + JSON.stringify(productSchema).replace(/</g, '\\u003c') + '</script>';
+  const schemaTag = '<script type="application/ld+json" data-seo-product-schema>' + JSON.stringify(productSchema).replace(/</g, '\\u003c') + '</script>';
   html = html.replace('</head>', schemaTag + '\n</head>');
   html = html.replace('<div id="root"></div>', '<div id="root">' + content + '</div>');
   return html;
