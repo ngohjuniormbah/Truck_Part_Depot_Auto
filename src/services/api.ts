@@ -54,7 +54,7 @@ export function normalizeBrand(b?: string): 'Ford' | 'GMC' | 'Dodge / Ram' {
   return (b as any) || 'Dodge / Ram';
 }
 
-function mapDbProduct(row: any): Product {
+export function mapDbProduct(row: any): Product {
   let images: string[] = [];
   if (Array.isArray(row.images) && row.images.length > 0) {
     images = row.images;

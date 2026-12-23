@@ -53,15 +53,20 @@ for (const entry of entries) {
   try {
     const html = await readFile(file, 'utf8');
     const productSchemas = [...html.matchAll(/<script\s+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
-    if (productSchemas.length !== 1 || !productSchemas[0][0].includes('data-seo-product-schema')) {
+    const namedProducts = productSchemas.filter(match => JSON.parse(match[1])['@type'] === 'Product');
+    if (namedProducts.length !== 1 || !namedProducts[0][0].includes('data-seo-product-schema')) {
       throw new Error('Product page must contain exactly one tagged Product JSON-LD item: ' + entry.name);
     }
     if (!html.includes('rel="canonical"') || !/<h1[^>]*>/.test(html) || /\bitemscope\b|\bitemtype=|\bitemprop=/.test(html)) {
       throw new Error('Product page missing canonical or server-rendered product heading: ' + entry.name);
     }
-    const schema = JSON.parse(productSchemas[0][1]);
+    const schema = JSON.parse(namedProducts[0][1]);
     if (schema['@type'] !== 'Product' || !schema.name) {
       throw new Error('Product page JSON-LD does not describe a named Product: ' + entry.name);
+    }
+    const initialProduct = html.match(/<script type="application\/json" id="initial-product">([\s\S]*?)<\/script>/i);
+    if (!initialProduct || JSON.parse(initialProduct[1]).name !== schema.name) {
+      throw new Error('First client render is missing the prerendered product: ' + entry.name);
     }
     const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.trim();
     const description = html.match(/<meta\s+name="description"[^>]*content="([^"]*)"/i)?.[1]?.trim();

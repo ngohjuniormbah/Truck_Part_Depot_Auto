@@ -96,7 +96,7 @@ async function fetchProducts() {
   for (let offset = 0; ; offset += pageSize) {
     const endpoint = new URL('/rest/v1/products', supabaseUrl);
     endpoint.search = new URLSearchParams({
-      select: 'id,name,brand,model,year_range,engine,category,oem_number,sku,price,in_stock,description,image,images',
+      select: 'id,name,brand,model,year_range,engine,category,oem_number,sku,price,in_stock,description,image,images,core_deposit,stock_count,specs,warranty,featured',
       order: 'name.asc',
       limit: String(pageSize),
       offset: String(offset),
@@ -178,7 +178,11 @@ function buildProductHtml(template, product) {
     '</article></main>',
   ].join('');
   const schemaTag = '<script type="application/ld+json" data-seo-product-schema>' + JSON.stringify(productSchema).replace(/</g, '\\u003c') + '</script>';
-  html = html.replace('</head>', schemaTag + '\n</head>');
+  // Use the same public product on the first client render, even on a slow connection.
+  const initialProduct = { ...product, image, images };
+  const productJson = JSON.stringify(initialProduct).replace(/</g, '\\u003c');
+  const initialProductTag = '<script type="application/json" id="initial-product">' + productJson + '</script>';
+  html = html.replace('</head>', () => schemaTag + '\n' + initialProductTag + '\n</head>');
   html = html.replace('<div id="root"></div>', '<div id="root">' + content + '</div>');
   return html;
 }

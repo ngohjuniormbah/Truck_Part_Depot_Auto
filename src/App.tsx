@@ -10,7 +10,7 @@ import {
   PartCategory,
   OrderStatus,
 } from './types';
-import { api, idbSet } from './services/api';
+import { api, idbSet, mapDbProduct } from './services/api';
 import { getSupabase } from './services/supabase';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -77,7 +77,11 @@ export default function App() {
   const initialRoute = getInitialPage();
   const [currentPage, setCurrentPage] = useState<NavPage>(initialRoute.page);
 
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [chosenProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [initialProduct] = useState<Product | null>(() => {
+    const data = document.getElementById('initial-product')?.textContent;
+    return data ? mapDbProduct(JSON.parse(data)) : null;
+  });
   const [requestedProductSlug, setRequestedProductSlug] = useState<string | null>(initialRoute.productSlug || null);
 
   const [selectedBrand, setSelectedBrand] = useState<'All' | 'Ford' | 'GMC' | 'Dodge / Ram'>('All');
@@ -88,6 +92,15 @@ export default function App() {
   );
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [catalogFetched, setCatalogFetched] = useState(false);
+  const catalogFetchedRef = useRef(false);
+  const requestedPath = requestedProductSlug ? '/products/' + requestedProductSlug : null;
+  const snapshotMatches = initialProduct && getProductPath(initialProduct) === requestedPath;
+  const selectedProduct = requestedPath
+    ? products.find(product => getProductPath(product) === requestedPath)
+      ?? (!catalogFetched && snapshotMatches ? initialProduct : null)
+    : chosenProduct;
+  const awaitingProduct = Boolean(requestedPath && !selectedProduct && !catalogFetched);
   const [orders, setOrders] = useState<Order[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
@@ -106,18 +119,10 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Resolve direct product URLs after the public catalogue has loaded.
-  useEffect(() => {
-    if (!requestedProductSlug || products.length === 0) return;
-    const requestedPath = `/products/${requestedProductSlug}`;
-    const match = products.find((product) => getProductPath(product) === requestedPath);
-    setSelectedProduct(match || null);
-    setCurrentPage('product-detail');
-  }, [requestedProductSlug, products]);
-
   // Keep browser metadata aligned with the active route and product.
   const lastPageViewPath = useRef('');
   useEffect(() => {
+    if (currentPage === 'product-detail' && awaitingProduct) return;
     updatePageMetadata(currentPage, currentPage === 'product-detail' ? selectedProduct : null);
 
     // Wait for the catalogue lookup before recording product deep-link page views.
@@ -128,7 +133,7 @@ export default function App() {
       trackPageView();
       lastPageViewPath.current = pagePath;
     }
-  }, [currentPage, selectedProduct]);
+  }, [currentPage, selectedProduct, awaitingProduct]);
 
   useEffect(() => {
     if (currentPage !== 'product-detail' || !selectedProduct) return;
@@ -167,7 +172,7 @@ export default function App() {
     void (async () => {
       const cached = await api.getInitialCachedData();
       if (active) {
-        if (cached.products.length > 0) setProducts(cached.products);
+        if (!catalogFetchedRef.current && cached.products.length > 0) setProducts(cached.products);
         if (cached.orders.length > 0) setOrders(cached.orders);
         if (cached.reviews.length > 0) setReviews(cached.reviews);
         if (cached.gallery.length > 0) setGallery(cached.gallery);
@@ -201,6 +206,8 @@ export default function App() {
     // replacing it with an empty catalog. Only a real (possibly empty)
     // result from the database is committed to state.
     if (list !== null) {
+      catalogFetchedRef.current = true;
+      setCatalogFetched(true);
       setProducts(list);
       setIsLoading(false);
     } else {
@@ -547,6 +554,7 @@ export default function App() {
         );
       case 'product':
       case 'product-detail':
+        if (awaitingProduct) return <p role="status" className="p-8">Loading product details…</p>;
         return (
           <ProductDetailPage
             product={selectedProduct}
