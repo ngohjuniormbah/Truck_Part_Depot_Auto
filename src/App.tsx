@@ -229,12 +229,13 @@ export default function App() {
     if (list) setGallery(list);
   }, []);
 
+  const adminView = currentPage === 'admin';
   const refreshAll = useCallback(() => {
     void refreshProducts();
-    void refreshOrders();
+    if (adminView) void refreshOrders();
     void refreshReviews();
     void refreshGallery();
-  }, [refreshProducts, refreshOrders, refreshReviews, refreshGallery]);
+  }, [adminView, refreshProducts, refreshOrders, refreshReviews, refreshGallery]);
 
   useEffect(() => {
     refreshAll();
@@ -246,7 +247,7 @@ export default function App() {
         channel = supabase.channel('tpd-live-sync');
         channel.on('postgres_changes', { event: '*', schema: 'public' }, (payload: any) => {
           if (payload.table === 'products') void refreshProducts();
-          if (payload.table === 'orders') {
+          if (adminView && payload.table === 'orders') {
             void refreshOrders();
             playOrderChime();
           }
@@ -263,13 +264,13 @@ export default function App() {
       if (document.visibilityState === 'visible') {
         refreshAll();
       }
-    }, 15000);
+    }, adminView ? 15000 : 5 * 60 * 1000);
 
     return () => {
       clearInterval(timer);
       if (supabase && channel) void supabase.removeChannel(channel);
     };
-  }, [refreshAll, refreshProducts, refreshOrders, refreshReviews, refreshGallery]);
+  }, [adminView, refreshAll, refreshProducts, refreshOrders, refreshReviews, refreshGallery]);
 
   const [cartItems, setCartItems] = useState<CartItem[]>(() => {
     try {

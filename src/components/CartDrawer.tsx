@@ -1,3 +1,4 @@
+import { ProductPhoto } from '../components/ProductPhoto';
 import React from 'react';
 import { X, Trash2, Plus, Minus, ArrowRight, ShoppingBag } from 'lucide-react';
 import { CartItem } from '../types';
@@ -74,8 +75,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ) : (
               items.map((item) => (
                 <div key={item.product.id} className="pt-4 first:pt-0 flex gap-3 sm:gap-4">
-                  <img
+                  <ProductPhoto
                     src={item.product.image}
+                    alternatives={item.product.images}
                     alt={item.product.name}
                     className="w-18 h-18 sm:w-20 sm:h-20 object-cover rounded-lg border border-neutral-800 bg-neutral-900 shrink-0"
                     referrerPolicy="no-referrer"

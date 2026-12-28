@@ -1,3 +1,4 @@
+import { ProductPhoto } from '../components/ProductPhoto';
 import React from 'react';
 import { Package, ChevronRight, ArrowRight, Search, X } from 'lucide-react';
 import { Product, TruckBrand, PartCategory, VehicleSelection, NavPage } from '../types';
@@ -168,8 +169,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                     <div className="relative aspect-[16/10] bg-neutral-100 border-b border-neutral-200 overflow-hidden flex items-center justify-center">
                       {product.image ? (
                         <>
-                          <img
+                          <ProductPhoto
                             src={product.image}
+                            alternatives={product.images}
                             alt={`${product.brand} ${product.name} OEM ${product.oemNumber}`}
                             loading="lazy"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

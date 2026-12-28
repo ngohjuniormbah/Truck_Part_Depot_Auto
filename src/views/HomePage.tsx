@@ -1,3 +1,4 @@
+import { ProductPhoto } from '../components/ProductPhoto';
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -421,8 +422,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                         <div className="relative aspect-[16/10] bg-neutral-100 border-b border-neutral-200 overflow-hidden flex items-center justify-center">
                           {product.image ? (
                             <>
-                              <img
+                              <ProductPhoto
                                 src={product.image}
+                                alternatives={product.images}
                                 alt={product.name}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                 referrerPolicy="no-referrer"
@@ -520,8 +522,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                           <div className="relative aspect-[16/10] bg-neutral-100 border-b border-neutral-200 overflow-hidden flex items-center justify-center">
                             {product.image ? (
                               <>
-                                <img
+                                <ProductPhoto
                                   src={product.image}
+                                  alternatives={product.images}
                                   alt={product.name}
                                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                   referrerPolicy="no-referrer"
@@ -615,8 +618,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                           <div className="relative aspect-[16/10] bg-neutral-100 border-b border-neutral-200 overflow-hidden flex items-center justify-center">
                             {product.image ? (
                               <>
-                                <img
+                                <ProductPhoto
                                   src={product.image}
+                                  alternatives={product.images}
                                   alt={product.name}
                                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                   referrerPolicy="no-referrer"

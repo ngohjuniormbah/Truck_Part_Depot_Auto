@@ -1,3 +1,4 @@
+import { ProductPhoto } from '../components/ProductPhoto';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, ShoppingBag, Menu, X, ArrowRight, Package } from 'lucide-react';
 import { NavPage, TruckBrand, Product } from '../types';
@@ -196,8 +197,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                         className="w-full flex items-center gap-3 p-2.5 hover:bg-neutral-50 text-left transition-colors cursor-pointer group"
                       >
                         {prod.image ? (
-                          <img
+                          <ProductPhoto
                             src={prod.image}
+                            alternatives={prod.images}
                             alt={prod.name}
                             className="w-10 h-10 object-cover rounded-lg bg-neutral-100 border border-neutral-200 shrink-0"
                             referrerPolicy="no-referrer"

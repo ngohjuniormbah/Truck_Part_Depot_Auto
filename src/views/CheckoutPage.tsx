@@ -1,3 +1,4 @@
+import { ProductPhoto } from '../components/ProductPhoto';
 import React, { useState, useEffect } from 'react';
 import { Lock } from 'lucide-react';
 import { CartItem, Order, OrderItem, PartRequest, NavPage, PaymentMethod } from '../types';
@@ -685,8 +686,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             <div className="max-h-72 overflow-y-auto divide-y divide-neutral-900 pr-1">
               {cartItems.map((item) => (
                 <div key={item.product.id} className="py-3 flex gap-3 text-xs">
-                  <img
+                  <ProductPhoto
                     src={item.product.image}
+                    alternatives={item.product.images}
                     alt={item.product.name}
                     className="w-12 h-12 object-cover rounded-lg bg-neutral-900 border border-neutral-800 shrink-0"
                     referrerPolicy="no-referrer"

@@ -1,3 +1,4 @@
+import { ProductPhoto } from '../components/ProductPhoto';
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Package, ChevronRight, ChevronLeft, Check, Camera } from 'lucide-react';
 import { Product, NavPage } from '../types';
@@ -105,8 +106,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             <div className="relative aspect-[4/3] bg-neutral-100 rounded-2xl border border-neutral-200 overflow-hidden flex flex-col items-center justify-center p-2 text-center group">
               {currentPhoto ? (
                 <>
-                  <img
+                  <ProductPhoto
                     src={currentPhoto}
+                    loading="eager"
                     alt={`${product.brand} ${product.name} OEM ${product.oemNumber}`}
                     className="w-full h-full object-cover rounded-xl"
                     referrerPolicy="no-referrer"
@@ -174,7 +176,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     }`}
                     aria-label={`View photo ${idx + 1}`}
                   >
-                    <img
+                    <ProductPhoto
                       src={photoUrl}
                       alt={`${product.name} angle ${idx + 1}`}
                       className="w-full h-full object-cover"
@@ -266,8 +268,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     {/* Placeholder Image or Real Image */}
                     <div className="aspect-[16/10] bg-neutral-100 border-b border-neutral-200 flex flex-col items-center justify-center p-4 text-center">
                       {p.image ? (
-                        <img
+                        <ProductPhoto
                           src={p.image}
+                          alternatives={p.images}
                           alt={p.name}
                           className="w-full h-full object-cover"
                           referrerPolicy="no-referrer"
