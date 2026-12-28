@@ -27,7 +27,7 @@ const resolveEnv = (...names: string[]): string => {
 export const getSupabaseUrl = (): string => {
   return (
     resolveEnv('VITE_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_URL') ||
-    'https://lgbsktcikyyqcjrmyon.supabase.co'
+    'https://lgbsktcikyqqycjrmyon.supabase.co'
   );
 };
 

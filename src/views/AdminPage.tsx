@@ -22,6 +22,8 @@ import { formatPaymentMethod } from '../utils/payment';
 interface AdminPageProps {
   products: Product[];
   orders: Order[];
+  orderLoadError: string;
+  onAuthChange: (value: boolean) => void;
   reviews: Review[];
   gallery: GalleryItem[];
   isLoading?: boolean;
@@ -42,6 +44,8 @@ interface AdminPageProps {
 export const AdminPage: React.FC<AdminPageProps> = ({
   products,
   orders,
+  orderLoadError,
+  onAuthChange,
   reviews,
   gallery,
   onAddProduct,
@@ -58,39 +62,40 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   initialTab = 'products',
   isLoading = false,
 }) => {
-  // =========================================================================
-  // ADMIN AUTHENTICATION (DEFAULT PASSWORD: iamadeveloper)
-  // =========================================================================
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem('tpd_admin_auth') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const expire = () => { setIsAuthenticated(false); onAuthChange(false); };
+    window.addEventListener('truck-admin-expired', expire);
+    fetch('/api/admin-session').then(r => r.json()).then(data => {
+      if (active) { setIsAuthenticated(data.authenticated); onAuthChange(data.authenticated); }
+    }).catch(() => { if (active) expire(); });
+    return () => { active = false; onAuthChange(false); window.removeEventListener('truck-admin-expired', expire); };
+  }, [onAuthChange]);
+
   const [passwordInput, setPasswordInput] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const handlePasswordSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (passwordInput.trim() === 'iamadeveloper') {
-      try {
-        sessionStorage.setItem('tpd_admin_auth', 'true');
-      } catch {}
-      setIsAuthenticated(true);
-      setPasswordError('');
+  const handlePasswordSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      const result = await fetch('/api/admin-session', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: passwordInput }) });
+      if (!result.ok) throw new Error();
       setPasswordInput('');
-    } else {
-      setPasswordError('Incorrect password. Please try again.');
-    }
+      setPasswordError('');
+      setIsAuthenticated(true);
+      onAuthChange(true);
+    } catch { setPasswordError('Sign-in failed. Check your admin password and try again.'); }
   };
 
-  const handleLockAdmin = () => {
-    try {
-      sessionStorage.removeItem('tpd_admin_auth');
-    } catch {}
-    setIsAuthenticated(false);
+  const handleLockAdmin = async () => {
+    const response = await fetch('/api/admin-session', { method: 'DELETE' });
+    if (response.ok) {
+      setIsAuthenticated(false);
+      onAuthChange(false);
+    }
   };
 
   // Simple clean text tabs - no borders, no icons
@@ -960,6 +965,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   <Bell className="w-3.5 h-3.5" />
                   <span>{isEnablingPush ? 'Enabling…' : pushActive ? 'Test Push & Chime' : 'Enable Push Notifications'}</span>
                 </button>
+                {orderLoadError && <p role="alert">{orderLoadError}</p>}
                 {onRefreshOrders && (
                   <button
                     type="button"

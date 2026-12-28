@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { readdirSync } from 'node:fs';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
@@ -8,6 +9,7 @@ export default defineConfig(() => {
     plugins: [react(), tailwindcss()],
     envPrefix: ['VITE_', 'NEXT_PUBLIC_', 'SUPABASE_'],
     define: {
+      __CATALOG_PHOTO_FILES__: JSON.stringify(readdirSync(path.resolve(__dirname, 'public/catalog-photos')).sort()),
       'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'production'),
     },
     resolve: {

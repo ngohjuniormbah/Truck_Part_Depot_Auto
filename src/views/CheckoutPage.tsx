@@ -12,7 +12,6 @@ interface CheckoutPageProps {
   onClearCart: () => void;
   onClearPartRequest: () => void;
   onNavigate: (page: NavPage, initialTab?: 'products' | 'gallery' | 'reviews' | 'orders') => void;
-  onOrderCreated: (order: Order) => void;
 }
 
 export const CheckoutPage: React.FC<CheckoutPageProps> = ({
@@ -21,7 +20,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onClearCart,
   onClearPartRequest,
   onNavigate,
-  onOrderCreated,
 }) => {
   // Customer & Shipping Info
   const [customerName, setCustomerName] = useState('');
@@ -93,7 +91,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
       if (partRequest) {
         orderItems.push({
-          productId: 'REQUEST-' + Date.now(),
+          productId: 'REQUEST-CUSTOM',
           productName: partRequest.partName,
           name: partRequest.partName,
           brand: partRequest.truckMake,
@@ -125,8 +123,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         ' | Notes: ' + notes;
 
       const payload: Partial<Order> = {
-        id: `ORD-${Math.floor(10000 + Math.random() * 90000)}`,
-        createdAt: new Date().toISOString(),
         customerName,
         customerEmail,
         customerPhone,
@@ -149,13 +145,17 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         paymentAccountInfo,
         paymentStatus: 'Pending Verification',
         orderStatus: 'Pending',
-        trackingNumber: `TDP-${Math.floor(1000000 + Math.random() * 9000000)}-${state}`,
         notes: [requestSummary, checkoutSummary].filter(Boolean).join(' | '),
       };
 
-      const orderData = await api.createOrder(payload);
+      const signature = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+        new TextEncoder().encode(JSON.stringify(payload))))).join('-');
+      const key = 'tpd-checkout-' + signature;
+      const id = sessionStorage.getItem(key) || 'ORD-' + crypto.randomUUID();
+      sessionStorage.setItem(key, id);
+      const orderData = await api.createOrder({ ...payload, id });
+      sessionStorage.removeItem(key);
       setConfirmedOrder(orderData);
-      onOrderCreated(orderData);
       onClearCart();
       onClearPartRequest();
     } catch (err) {
@@ -181,7 +181,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             <p className="text-xs sm:text-sm text-neutral-400 max-w-md mx-auto">
               {confirmedHasPendingQuote
                 ? <>Your part request #{confirmedOrder.id} has been received. Our team will contact you at <strong className="text-white">{confirmedOrder.customerEmail}</strong> to discuss the requested part, price, and shipping.</>
-                : <>Your order #{confirmedOrder.id} has been received and scheduled for dispatch. A confirmation receipt has been sent to <strong className="text-white">{confirmedOrder.customerEmail}</strong>.</>}
+                : <>Your order #{confirmedOrder.id} has been received. Keep this order number for your records.</>}
             </p>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 p-4 bg-neutral-900 rounded-xl border border-neutral-800 text-left mt-6">

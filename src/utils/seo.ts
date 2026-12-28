@@ -7,6 +7,13 @@ export { getProductPath, slugify } from './seo-slugs.mjs';
 export const SITE_URL = 'https://www.truckpartdepotauto.com';
 
 
+import { publishedPhotos } from './publishedPhotos';
+import { catalogPhotoUrl } from './catalog-photos.mjs';
+function publicPhoto(url: string) {
+  const path = catalogPhotoUrl(url, publishedPhotos);
+  return path && (path.startsWith('/catalog-photos/') || /^https?:\/\//i.test(path)) ? new URL(path, SITE_URL).href : '';
+}
+
 function setMeta(attribute: 'name' | 'property', key: string, content: string): void {
   let element = document.head.querySelector<HTMLMetaElement>('meta[' + attribute + '="' + key + '"]');
   if (!element) {
@@ -41,7 +48,7 @@ function setProductStructuredData(product: Product | null | undefined, page: Nav
     element.setAttribute('data-seo-product-schema', '');
     document.head.appendChild(element);
   }
-  const imageCandidates = [...(product.images || []), product.image].filter((image) => /^https?:\/\//i.test(image || ''));
+  const imageCandidates = [product.image, ...(product.images || [])].map(publicPhoto).filter(Boolean);
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -101,8 +108,7 @@ export function updatePageMetadata(page: NavPage, product?: Product | null): voi
   setCanonical(canonicalUrl);
   setProductStructuredData(product, page);
 
-  if (product?.image && /^https?:\/\//i.test(product.image)) {
-    setMeta('property', 'og:image', product.image);
-    setMeta('name', 'twitter:image', product.image);
-  }
+  const photo = publicPhoto(product?.image || '') || SITE_URL + '/favicon.png';
+  setMeta('property', 'og:image', photo);
+  setMeta('name', 'twitter:image', photo);
 }

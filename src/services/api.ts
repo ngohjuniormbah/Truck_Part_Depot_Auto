@@ -1,6 +1,13 @@
 import { Product, Order, Review, GalleryItem, PartCategory } from '../types';
 import { INITIAL_PRODUCTS, INITIAL_REVIEWS, INITIAL_GALLERY, INITIAL_ORDERS } from '../data/initialData';
+import publishedRows from '../data/publishedCatalog.json';
 import { getSupabase } from './supabase';
+
+async function changePrivateOrder(method: string, body: object) {
+  const response = await fetch('/api/orders', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!response.ok) throw new Error('Could not save the order change.');
+  return response;
+}
 
 const IDB_NAME = 'tpd_depot_cache';
 const IDB_STORE = 'app_data';
@@ -91,6 +98,8 @@ function mapDbProduct(row: any): Product {
   };
 }
 
+export const publishedProducts = publishedRows.map(mapDbProduct);
+
 function mapProductToDb(p: Partial<Product>): Record<string, any> {
   const out: Record<string, any> = {};
   if (p.id) out.id = p.id;
@@ -117,60 +126,40 @@ function mapProductToDb(p: Partial<Product>): Record<string, any> {
 
 export const api = {
   async getInitialCachedData() {
-    const [products, orders, reviews, gallery] = await Promise.all([
+    const [products, reviews, gallery] = await Promise.all([
       idbGet<Product[]>('tpd_products', INITIAL_PRODUCTS),
-      idbGet<Order[]>('tpd_orders', INITIAL_ORDERS),
       idbGet<Review[]>('tpd_reviews', INITIAL_REVIEWS),
       idbGet<GalleryItem[]>('tpd_gallery', INITIAL_GALLERY),
     ]);
-    return { products, orders, reviews, gallery };
+    return { products, reviews, gallery };
   },
 
-  // Products can carry large embedded photos (old rows saved before the
-  // Storage bucket existed — see supabase-storage-setup.sql), which makes
-  // `select('*')` a multi-megabyte response. On a slow/flaky connection that
-  // single attempt can fail. A bare try/catch used to treat that exactly
-  // like "no products", silently swapping a working list for an empty or
-  // stale one. We now retry a couple of times before giving up, and a
-  // failure returns null (not an empty list) so the caller keeps whatever
-  // it already has on screen instead of wiping it.
   async getProducts(params?: { brand?: string; category?: PartCategory; search?: string }): Promise<Product[] | null> {
     const supabase = getSupabase();
     if (supabase) {
-      const attempts = 3;
-      for (let attempt = 1; attempt <= attempts; attempt++) {
-        try {
-          let query = supabase.from('products').select('*');
-          if (params?.brand && params.brand !== 'All') {
-            query = query.eq('brand', normalizeBrand(params.brand));
-          }
-          if (params?.category && params.category !== 'All') {
-            query = query.eq('category', params.category);
-          }
-          const { data, error } = await query;
-          if (error) throw error;
-          if (Array.isArray(data)) {
-            let list = data.map(mapDbProduct);
-            if (params?.search) {
-              const q = params.search.trim().toLowerCase();
-              list = list.filter((p) => p.name.toLowerCase().includes(q) || (p.oemNumber && p.oemNumber.toLowerCase().includes(q)));
-            }
-            if (!params?.brand && !params?.category && !params?.search) {
-              void idbSet('tpd_products', list);
-            }
-            return list;
-          }
-        } catch (err) {
-          console.warn(`Supabase products fetch failed (attempt ${attempt}/${attempts}):`, err);
-          if (attempt < attempts) {
-            await new Promise((r) => setTimeout(r, attempt * 800));
-          } else {
-            console.error(
-              'All product fetch attempts failed — the site will keep showing whatever was already on screen (or the last cached copy on first load) instead of an empty catalog. ' +
-                'If this keeps happening, some product photos are likely still stored as giant embedded base64 images instead of Storage URLs; run the "Optimize Photos" tool in Admin > Products.'
-            );
-          }
+      try {
+        let query = supabase.from('products').select('*');
+        if (params?.brand && params.brand !== 'All') {
+          query = query.eq('brand', normalizeBrand(params.brand));
         }
+        if (params?.category && params.category !== 'All') {
+          query = query.eq('category', params.category);
+        }
+        const { data, error } = await query;
+        if (error) throw error;
+        if (Array.isArray(data)) {
+          let list = data.map(mapDbProduct);
+          if (params?.search) {
+            const q = params.search.trim().toLowerCase();
+            list = list.filter((p) => p.name.toLowerCase().includes(q) || (p.oemNumber && p.oemNumber.toLowerCase().includes(q)));
+          }
+          if (!params?.brand && !params?.category && !params?.search) {
+            void idbSet('tpd_products', list);
+          }
+          return list;
+        }
+      } catch {
+        // Keep the published or locally cached catalog available during an outage.
       }
       return null;
     }
@@ -257,7 +246,7 @@ export const api = {
     return true;
   },
 
-  async getOrders(): Promise<Order[]> {
+  async getLegacyOrders(): Promise<Order[]> {
     const supabase = getSupabase();
     if (supabase) {
       try {
@@ -297,62 +286,15 @@ export const api = {
   },
 
   async createOrder(orderData: Partial<Order>): Promise<Order> {
-    const newOrder: Order = {
-      id: orderData.id || `ORD-${Math.floor(10000 + Math.random() * 90000)}`,
-      createdAt: orderData.createdAt || new Date().toISOString(),
-      customerName: orderData.customerName || 'Customer',
-      customerEmail: orderData.customerEmail || '',
-      customerPhone: orderData.customerPhone || '',
-      companyName: orderData.companyName || '',
-      shippingAddress: orderData.shippingAddress || { street: '', city: '', state: '', zip: '', deliveryType: 'commercial' },
-      shippingMethod: orderData.shippingMethod || 'standard',
-      items: orderData.items || [],
-      subtotal: Number(orderData.subtotal) || 0,
-      coreDepositTotal: Number(orderData.coreDepositTotal) || 0,
-      shippingFee: Number(orderData.shippingFee) || 0,
-      tax: Number(orderData.tax) || 0,
-      total: Number(orderData.total) || 0,
-      paymentMethod: orderData.paymentMethod || 'zelle',
-      paymentAccountInfo: orderData.paymentAccountInfo || '',
-      paymentStatus: orderData.paymentStatus || 'Pending Verification',
-      orderStatus: orderData.orderStatus || 'Pending',
-      trackingNumber: orderData.trackingNumber || `TDP-${Math.floor(1000000 + Math.random() * 9000000)}`,
-      notes: orderData.notes || '',
-    };
-
-    const supabase = getSupabase();
-    if (supabase) {
-      try {
-        await supabase.from('orders').insert({
-          id: newOrder.id,
-          created_at: newOrder.createdAt,
-          customer_name: newOrder.customerName,
-          customer_email: newOrder.customerEmail,
-          customer_phone: newOrder.customerPhone,
-          company_name: newOrder.companyName,
-          shipping_address: newOrder.shippingAddress,
-          shipping_method: newOrder.shippingMethod,
-          items: newOrder.items,
-          subtotal: newOrder.subtotal,
-          core_deposit_total: newOrder.coreDepositTotal,
-          shipping_fee: newOrder.shippingFee,
-          tax: newOrder.tax,
-          total: newOrder.total,
-          payment_method: newOrder.paymentMethod,
-          payment_account_info: newOrder.paymentAccountInfo,
-          payment_status: newOrder.paymentStatus,
-          order_status: newOrder.orderStatus,
-          tracking_number: newOrder.trackingNumber,
-          notes: newOrder.notes,
-        });
-      } catch (err) {
-        console.warn('Order save failed:', err);
-      }
-    }
-    return newOrder;
+    const response = await changePrivateOrder('POST', orderData);
+    return response.json();
   },
 
   async updateOrderStatus(orderId: string, status: string): Promise<Order> {
+    if (orderId.length > 30) {
+      await changePrivateOrder('PATCH', { id: orderId, status });
+      return { id: orderId, orderStatus: status } as Order;
+    }
     const supabase = getSupabase();
     if (supabase) {
       try {
@@ -363,6 +305,10 @@ export const api = {
   },
 
   async deleteOrder(id: string): Promise<boolean> {
+    if (id.length > 30) {
+      await changePrivateOrder('DELETE', { id });
+      return true;
+    }
     const supabase = getSupabase();
     if (supabase) {
       try {

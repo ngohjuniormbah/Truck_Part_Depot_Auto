@@ -10,7 +10,7 @@ import {
   PartCategory,
   OrderStatus,
 } from './types';
-import { api, idbSet } from './services/api';
+import { api, idbSet, publishedProducts } from './services/api';
 import { getSupabase } from './services/supabase';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -27,7 +27,7 @@ import { ReviewsPage } from './views/ReviewsPage';
 import { GalleryPage } from './views/GalleryPage';
 import { CheckoutPage } from './views/CheckoutPage';
 import { AdminPage } from './views/AdminPage';
-import { sendOrderPushNotification, playOrderChime } from './utils/notifications';
+import { playOrderChime } from './utils/notifications';
 import { getProductPath, updatePageMetadata } from './utils/seo';
 import { trackAnalyticsEvent, trackPageView } from './utils/analytics';
 
@@ -77,7 +77,7 @@ export default function App() {
   const initialRoute = getInitialPage();
   const [currentPage, setCurrentPage] = useState<NavPage>(initialRoute.page);
 
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(() => publishedProducts.find(p => getProductPath(p) === window.location.pathname) || null);
   const [requestedProductSlug, setRequestedProductSlug] = useState<string | null>(initialRoute.productSlug || null);
 
   const [selectedBrand, setSelectedBrand] = useState<'All' | 'Ford' | 'GMC' | 'Dodge / Ram'>('All');
@@ -87,11 +87,11 @@ export default function App() {
     initialRoute.tab || 'products'
   );
 
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Product[]>(publishedProducts);
   const [orders, setOrders] = useState<Order[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
 
   // Support native browser back/forward navigation for SPA routes.
   useEffect(() => {
@@ -167,8 +167,7 @@ export default function App() {
     void (async () => {
       const cached = await api.getInitialCachedData();
       if (active) {
-        if (cached.products.length > 0) setProducts(cached.products);
-        if (cached.orders.length > 0) setOrders(cached.orders);
+        if (cached.products.length > 0) setProducts(current => current === publishedProducts ? cached.products : current);
         if (cached.reviews.length > 0) setReviews(cached.reviews);
         if (cached.gallery.length > 0) setGallery(cached.gallery);
         if (cached.products.length > 0) setIsLoading(false);
@@ -208,12 +207,47 @@ export default function App() {
     }
   }, []);
 
+  const ordersVersion = useRef('');
+  const [adminSignedIn, setAdminSignedIn] = useState(false);
+  const [orderLoadError, setOrderLoadError] = useState('');
+  const [legacyOrders, setLegacyOrders] = useState<Order[]>([]);
+  const adminView = currentPage === 'admin' && adminSignedIn;
+
+  useEffect(() => {
+    let active = true;
+    if (adminView) void api.getLegacyOrders().then(rows => { if (active) setLegacyOrders(rows); });
+    else {
+      ordersReqId.current++;
+      ordersVersion.current = '';
+      setOrders([]);
+      setLegacyOrders([]);
+      setOrderLoadError('');
+    }
+    return () => { active = false; };
+  }, [adminView]);
+
   const refreshOrders = useCallback(async () => {
-    const reqId = ++ordersReqId.current;
-    const list = await api.getOrders();
-    if (reqId !== ordersReqId.current) return;
-    if (list) setOrders(list);
-  }, []);
+    if (!adminView) return;
+    const id = ++ordersReqId.current;
+    try {
+      const response = await fetch('/api/orders', { headers: ordersVersion.current ? { 'If-None-Match': ordersVersion.current } : {} });
+      if (id !== ordersReqId.current) return;
+      if (response.status === 401) {
+        window.dispatchEvent(new Event('truck-admin-expired'));
+        return;
+      }
+      if (response.status !== 304) {
+        if (!response.ok) throw new Error();
+        const rows = await response.json();
+        if (id !== ordersReqId.current) return;
+        ordersVersion.current = response.headers.get('ETag') || '';
+        setOrders(rows);
+      }
+      setOrderLoadError('');
+    } catch {
+      if (id === ordersReqId.current) setOrderLoadError('Could not refresh orders. Use Refresh to try again.');
+    }
+  }, [adminView]);
 
   const refreshReviews = useCallback(async () => {
     const reqId = ++reviewsReqId.current;
@@ -229,7 +263,6 @@ export default function App() {
     if (list) setGallery(list);
   }, []);
 
-  const adminView = currentPage === 'admin';
   const refreshAll = useCallback(() => {
     void refreshProducts();
     if (adminView) void refreshOrders();
@@ -239,6 +272,8 @@ export default function App() {
 
   useEffect(() => {
     refreshAll();
+
+    if (!adminView) return;
 
     const supabase = getSupabase();
     let channel: any = null;
@@ -264,7 +299,7 @@ export default function App() {
       if (document.visibilityState === 'visible') {
         refreshAll();
       }
-    }, adminView ? 15000 : 5 * 60 * 1000);
+    }, 60000);
 
     return () => {
       clearInterval(timer);
@@ -417,16 +452,6 @@ export default function App() {
     handleNavigate('checkout');
   };
 
-  const handleOrderCreated = (newOrder: Order) => {
-    setOrders((prev) => {
-      const next = [newOrder, ...prev.filter((o) => o.id !== newOrder.id)];
-      void idbSet('tpd_orders', next);
-      return next;
-    });
-    playOrderChime();
-    void sendOrderPushNotification(newOrder);
-  };
-
   const handleAddProduct = async (p: Partial<Product>) => {
     const created = await api.createProduct(p);
     setProducts((prev) => {
@@ -456,20 +481,14 @@ export default function App() {
 
   const handleUpdateOrderStatus = async (orderId: string, status: OrderStatus) => {
     await api.updateOrderStatus(orderId, status);
-    setOrders((prev) => {
-      const next = prev.map((o) => (o.id === orderId ? { ...o, orderStatus: status } : o));
-      void idbSet('tpd_orders', next);
-      return next;
-    });
+    const setList = orderId.length > 30 ? setOrders : setLegacyOrders;
+    setList(prev => prev.map(o => o.id === orderId ? { ...o, orderStatus: status } : o));
   };
 
   const handleDeleteOrder = async (orderId: string) => {
     await api.deleteOrder(orderId);
-    setOrders((prev) => {
-      const next = prev.filter((o) => o.id !== orderId);
-      void idbSet('tpd_orders', next);
-      return next;
-    });
+    const setList = orderId.length > 30 ? setOrders : setLegacyOrders;
+    setList(prev => prev.filter(o => o.id !== orderId));
   };
 
   const handleAddGalleryItem = async (g: Partial<GalleryItem>) => {
@@ -593,14 +612,15 @@ export default function App() {
             onClearCart={handleClearCart}
             onClearPartRequest={() => setPartRequest(null)}
             onNavigate={handleNavigate}
-            onOrderCreated={handleOrderCreated}
           />
         );
       case 'admin':
         return (
           <AdminPage
             products={products}
-            orders={orders}
+            orders={[...orders, ...legacyOrders].sort((a,b) => b.createdAt.localeCompare(a.createdAt))}
+            orderLoadError={orderLoadError}
+            onAuthChange={setAdminSignedIn}
             reviews={reviews}
             gallery={gallery}
             isLoading={isLoading}

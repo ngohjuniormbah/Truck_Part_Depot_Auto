@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Upload, X, Star, Plus, ArrowLeft, ArrowRight, Image as ImageIcon } from 'lucide-react';
+import { publishedPhotos } from '../utils/publishedPhotos';
+import { ProductPhoto } from './ProductPhoto';
 import { uploadImage } from '../services/storage';
 
 interface MultiImageUploaderProps {
@@ -146,7 +148,7 @@ export const MultiImageUploader: React.FC<MultiImageUploaderProps> = ({
                 }`}
               >
                 <div className="aspect-[4/3] w-full bg-neutral-950 overflow-hidden relative">
-                  <img
+                  <ProductPhoto
                     src={imgUrl}
                     alt={`Preview ${index + 1}`}
                     className="w-full h-full object-cover"
@@ -184,6 +186,22 @@ export const MultiImageUploader: React.FC<MultiImageUploaderProps> = ({
         </div>
       )}
 
+      {folder === 'products' ? (
+        <div className="space-y-2 text-xs">
+          <a href="https://github.com/ngohjuniormbah/Truck_Part_Depot_Auto/upload/main/public/catalog-photos"
+            target="_blank" rel="noreferrer" className="underline">Upload product photos on GitHub</a>
+          <label className="block">After the deployment finishes, refresh and select a photo.
+            <select value="" className="block w-full bg-neutral-900 p-2 mt-1" onChange={event => {
+              if (event.target.value) onChange([...images, event.target.value]);
+            }}>
+              <option value="">Choose a published photo</option>
+              {Array.from(publishedPhotos.entries()).map(([name, url]) => (
+                <option key={url} value={url} disabled={images.includes(url)}>{name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : (<>
       <button
         type="button"
         disabled={isProcessing}
@@ -217,6 +235,8 @@ export const MultiImageUploader: React.FC<MultiImageUploaderProps> = ({
         onChange={(e) => handleFiles(e.target.files)}
         className="hidden"
       />
+      </>)}
+
     </div>
   );
 };

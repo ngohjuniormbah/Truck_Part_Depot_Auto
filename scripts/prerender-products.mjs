@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { catalogPhotoIndex, catalogPhotoUrl } from '../src/utils/catalog-photos.mjs';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import dotenv from 'dotenv';
 import { getProductPath } from '../src/utils/seo-slugs.mjs';
@@ -9,6 +10,8 @@ dotenv.config({ path: ['.env.local', '.env'] });
 const SITE_URL = 'https://www.truckpartdepotauto.com';
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const publishedCatalog = JSON.parse(await readFile(new URL('../src/data/publishedCatalog.json', import.meta.url), 'utf8'));
+const backedUp = catalogPhotoIndex(await readdir(resolve('public/catalog-photos')));
 const outputDir = resolve('dist');
 const pagePaths = [
   'products', 'services', 'about', 'reviews', 'gallery', 'contact',
@@ -85,10 +88,7 @@ function buildProductCatalogHtml(template, products) {
 
 async function fetchProducts() {
   if (!supabaseUrl || !supabaseKey) {
-    const message = 'Supabase public credentials missing: product prerender cannot run. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel.';
-    if (process.env.VERCEL_ENV === 'production') throw new Error(message);
-    console.warn(message + ' Continuing with static routes only.');
-    return null;
+    return publishedCatalog;
   }
 
   const products = [];
@@ -103,6 +103,7 @@ async function fetchProducts() {
     }).toString();
 
     const response = await fetch(endpoint, {
+      signal: AbortSignal.timeout(10000),
       headers: { apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey },
     });
     if (!response.ok) {
@@ -121,10 +122,11 @@ function buildProductHtml(template, product) {
   const canonical = SITE_URL + path;
   const title = getProductTitle(product);
   const description = getProductDescription(product) || 'View product specifications and availability from Truck Parts Depot Auto.';
-  const images = Array.isArray(product.images)
-    ? product.images.filter((item) => typeof item === 'string' && /^https?:\/\//i.test(item))
-    : [];
-  const image = (product.image && /^https?:\/\//i.test(product.image) ? product.image : images[0]) || '';
+  const images = [...new Set([product.image, ...(Array.isArray(product.images) ? product.images : [])]
+    .map(url => catalogPhotoUrl(url, backedUp))
+    .filter(url => typeof url === 'string' && (/^https?:\/\//i.test(url) || url.startsWith('/catalog-photos/')))
+    .map(url => new URL(url, SITE_URL).href))];
+  const image = images[0] || '';
   const productSchema = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -193,7 +195,10 @@ for (const route of pagePaths) {
   await writeFile(routeFile, buildStaticRouteHtml(template, route), 'utf8');
 }
 
-const products = await fetchProducts();
+const products = await fetchProducts().catch(error => {
+  console.warn('Using published catalog for this build:', error.message);
+  return publishedCatalog;
+});
 if (process.env.VERCEL && products && products.length === 0) {
   throw new Error('The production product query returned zero rows. Refusing to deploy a product sitemap without product pages.');
 }
