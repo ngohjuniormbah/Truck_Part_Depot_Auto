@@ -28,8 +28,8 @@ export function parseOrder(body) {
     const productName = product?.name || text(item.productName);
     if (!productName) throw new Error('Missing part');
     const result = { productId, productName, name: productName, quantity: item.quantity, price: product?.price || 0,
-      brand: product?.brand || text(item.brand), oemNumber: product?.oem_number || text(item.oemNumber), coreDeposit: 0 };
-    if (!product || item.price !== product.price || item.coreDeposit > 0) result.pricePending = true;
+      brand: product?.brand || text(item.brand), oemNumber: product?.oem_number || text(item.oemNumber), coreDeposit: product?.core_deposit || 0 };
+    if (!product || item.price !== product.price || (item.coreDeposit || 0) !== result.coreDeposit) result.pricePending = true;
     if (item.partRequest) {
       result.partRequest = Object.fromEntries(['partName','oemNumber','truckYear','truckMake','truckModel','engine','details']
         .map(key => [key, text(item.partRequest[key], 2500)]));
@@ -42,10 +42,11 @@ export function parseOrder(body) {
   if (!['standard','express'].includes(shippingMethod) || !['zelle','cashapp','chime','apple_pay'].includes(paymentMethod)) throw new Error('Invalid checkout method');
   const pending = items.some(item => item.pricePending);
   const subtotal = money(items.reduce((sum, item) => sum + item.quantity * item.price, 0));
+  const coreDepositTotal = money(items.reduce((sum, item) => sum + item.quantity * item.coreDeposit, 0));
   const shippingFee = !pending && shippingMethod === 'standard' && subtotal <= 500 ? 35 : 0;
   const tax = pending ? 0 : money(subtotal * 0.0725);
   return { id: body.id, customerName, customerEmail, customerPhone: text(body.customerPhone),
     companyName: text(body.companyName), shippingAddress, shippingMethod, items, subtotal, tax,
-    coreDepositTotal: 0, shippingFee, total: pending ? 0 : money(subtotal + tax + shippingFee), paymentMethod,
+    coreDepositTotal, shippingFee, total: pending ? 0 : money(subtotal + coreDepositTotal + tax + shippingFee), paymentMethod,
     paymentAccountInfo: text(body.paymentAccountInfo), paymentStatus: 'Pending Verification', orderStatus: 'Pending', notes: text(body.notes, 6000) };
 }

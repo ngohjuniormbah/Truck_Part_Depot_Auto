@@ -5,6 +5,11 @@ export function offerPolicy(price) {
     shippingDetails: {
       '@type': 'OfferShippingDetails',
       shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'US' },
+      deliveryTime: {
+        '@type': 'ShippingDeliveryTime',
+        handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' },
+        transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' },
+      },
       shippingRate: { '@type': 'MonetaryAmount', currency: 'USD', value: price > 500 ? 0 : 35 },
     },
     hasMerchantReturnPolicy: {

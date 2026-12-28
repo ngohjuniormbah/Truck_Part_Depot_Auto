@@ -253,6 +253,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   };
 
   // =========================================================================
+  const [publishedNotice, setPublishedNotice] = useState('');
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState('');
   const exportBackup = async () => {
@@ -310,6 +311,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         });
       }
 
+      setPublishedNotice('Saved to GitHub. Your storefront updates when deployment finishes.');
       setProductFormOpen(false);
     } catch (error) {
       console.error('Failed to save product:', error);
@@ -359,6 +361,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               .filter((item) => Boolean(item) && item !== 'OEM Replacement Parts')
           : [],
       });
+      setPublishedNotice('Saved to GitHub. Your storefront updates when deployment finishes.');
       setGalleryFormOpen(false);
       setGalForm({
         title: '',
@@ -411,6 +414,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         date: editingReview?.date || 'Just Now',
         verifiedPurchase: editingReview?.verifiedPurchase ?? true,
       });
+      setPublishedNotice('Saved to GitHub. Your storefront updates when deployment finishes.');
       setReviewFormOpen(false);
       setRevForm({
         author: '',
@@ -620,6 +624,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         {/* ===================================================================
             TAB 1: PRODUCTS (Clean CRUD)
         =================================================================== */}
+        {publishedNotice && <p role="status" className="text-xs text-neutral-300">{publishedNotice}</p>}
         {activeTab === 'products' && (
           <div className="space-y-6">
             <div className="flex items-center justify-between gap-4">

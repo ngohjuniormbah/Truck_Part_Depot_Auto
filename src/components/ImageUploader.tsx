@@ -1,3 +1,4 @@
+import { preparePhoto } from '../services/storage';
 import React, { useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
 
@@ -19,47 +20,12 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [urlInput, setUrlInput] = useState('');
 
-  const handleFile = (file: File) => {
-    if (!file.type.startsWith('image/')) {
-      alert('Please select an image file');
-      return;
+  const handleFile = async (file: File) => {
+    try {
+      onChange(await preparePhoto(file, compact ? 900 : 1400, 0.82));
+    } catch {
+      alert('Could not read the selected image. Try a JPEG, PNG or WebP photo.');
     }
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const result = e.target?.result;
-      if (typeof result !== 'string') return;
-
-
-
-      const img = new Image();
-      img.onload = () => {
-        const maxDim = compact ? 900 : 1400;
-        let width = img.width;
-        let height = img.height;
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, width, height);
-          onChange(canvas.toDataURL('image/jpeg', 0.82));
-          return;
-        }
-        onChange(result);
-      };
-      img.onerror = () => onChange(result);
-      img.src = result;
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
