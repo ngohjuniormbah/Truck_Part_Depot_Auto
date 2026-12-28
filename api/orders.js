@@ -57,14 +57,16 @@ export default async function handler(req, res) {
     const id = req.body?.id;
     if (!validId(id)) return res.status(400).end();
     const path = pathFor(id);
+    if (req.method === 'DELETE') {
+      // Confirmation applies to this order ID, including any subsequent status change.
+      await del(path);
+      return res.status(204).end();
+    }
     const saved = await read(path);
     if (!saved) return res.status(404).end();
-    if (req.method === 'DELETE') await del(path, { ifMatch: saved.etag });
-    else {
-      if (!['Pending','Processing','Shipped','Delivered','Cancelled'].includes(req.body.status)) return res.status(400).end();
-      saved.record.order.orderStatus = req.body.status;
-      await put(path, JSON.stringify(saved.record), { ...options, ifMatch: saved.etag, allowOverwrite: true });
-    }
+    if (!['Pending','Processing','Shipped','Delivered','Cancelled'].includes(req.body.status)) return res.status(400).end();
+    saved.record.order.orderStatus = req.body.status;
+    await put(path, JSON.stringify(saved.record), { ...options, ifMatch: saved.etag, allowOverwrite: true });
     return res.status(204).end();
   } catch (error) {
     return res.status(error instanceof BlobPreconditionFailedError ? 409 : 503).end();
