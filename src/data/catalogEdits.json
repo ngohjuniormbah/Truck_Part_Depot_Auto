@@ -1,1 +1,34 @@
-{"products":{},"gallery":{},"reviews":{}}
+{
+  "products": {
+    "prod-1798496567356": {
+      "revision": "c99b5c83-684e-46cb-b203-308595c84dfc",
+      "record": {
+        "id": "prod-1798496567356",
+        "name": "2009 to 2018 Dodge ram 2500-3500 tailgate",
+        "brand": "Dodge / Ram",
+        "model": "Dodge / Ram",
+        "yearRange": "2017-2025",
+        "engine": "Heavy Duty Diesel",
+        "category": "Turbochargers & Air Systems",
+        "oemNumber": "",
+        "sku": "SKU-2345",
+        "price": 450,
+        "coreDeposit": 0,
+        "inStock": true,
+        "stockCount": 1,
+        "description": "2009-2018 Ram oem Tailgate \nIn perfect condition ready for installation \nFitment check and will fit truck perfectly",
+        "specs": {},
+        "image": "/catalog-photos/6f560589481da391d6497c3f54ce08709d1b45fb.jpg",
+        "images": [
+          "/catalog-photos/6f560589481da391d6497c3f54ce08709d1b45fb.jpg",
+          "/catalog-photos/4bab2812018e2b2d6f694621e39a78edc9f92794.jpg",
+          "/catalog-photos/ac8647047c673898e530b4d8a33d8a401e34b9b6.jpg"
+        ],
+        "featured": false,
+        "warranty": "24 Months Replacement"
+      }
+    }
+  },
+  "gallery": {},
+  "reviews": {}
+}
