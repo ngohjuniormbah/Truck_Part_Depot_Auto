@@ -11,6 +11,7 @@ import {
 } from '../types';
 import { ImageUploader } from '../components/ImageUploader';
 import { MultiImageUploader } from '../components/MultiImageUploader';
+import { ProductPhoto } from '../components/ProductPhoto';
 import { downloadCatalogBackup } from '../services/catalogBackup';
 import {
   playOrderChime,
@@ -678,10 +679,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     className="py-3.5 flex items-center justify-between gap-4 text-xs"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      {p.image ? (
-                        <div className="relative shrink-0">
-                          <img
+                      {p.image || p.images?.length ? (
+                        <div className="relative flex items-center justify-center w-12 h-12 rounded bg-neutral-900 text-center shrink-0">
+                          <ProductPhoto
                             src={p.image}
+                            alternatives={p.images}
                             alt={p.name}
                             className="w-12 h-12 object-cover rounded bg-neutral-900"
                             referrerPolicy="no-referrer"
