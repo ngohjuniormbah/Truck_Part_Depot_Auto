@@ -31,7 +31,7 @@ interface AdminPageProps {
   onUpdateProduct: (id: string, updates: Partial<Product>) => Promise<void>;
   onDeleteProduct: (id: string) => Promise<void>;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
-  onDeleteOrder?: (id: string) => Promise<void>;
+  onDeleteOrder: (id: string) => Promise<void>;
   onAddGalleryItem: (g: Partial<GalleryItem>) => Promise<void>;
   onDeleteGalleryItem: (id: string) => Promise<void>;
   onAddReview: (r: Partial<Review>) => Promise<void>;
@@ -169,15 +169,25 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
-  const handleDeleteOrderClick = async (e: React.MouseEvent, orderId: string) => {
-    e.stopPropagation();
-    if (busyOrderId) return;
-    if (!window.confirm(`Are you sure you want to delete order #${orderId}? This action cannot be undone.`)) return;
-
-    setBusyOrderId(orderId);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [orderNotice, setOrderNotice] = useState('');
+  const startDelete = (id: string) => {
+    setDeleteTarget(id);
+    setDeleteError('');
+    setOrderNotice('');
+  };
+  const confirmDelete = async (id: string) => {
+    if (busyOrderId || deleteTarget !== id) return;
+    setBusyOrderId(id);
+    setDeleteError('');
     try {
-      if (onDeleteOrder) await onDeleteOrder(orderId);
-      if (openedOrderId === orderId) setOpenedOrderId(null);
+      await onDeleteOrder(id);
+      setOpenedOrderId(current => current === id ? null : current);
+      setDeleteTarget(null);
+      setOrderNotice('Order #' + id + ' deleted.');
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Could not delete the order. Try again.');
     } finally {
       setBusyOrderId(null);
     }
@@ -936,6 +946,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               <p className="text-[11px] text-red-400 -mt-3">{pushError}</p>
             )}
 
+            {orderNotice && <p role="status" className="text-sm">{orderNotice}</p>}
             {orders.length === 0 ? (
               <div className="py-16 text-center text-neutral-500 text-xs">
                 No orders received yet. When a customer checks out, the order will arrive here like a message.
@@ -959,10 +970,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       }`}
                     >
                       {/* Order Header Row - Click to Open */}
+                      <div className="flex items-center pr-2">
                       <button
                         type="button"
                         onClick={() => setOpenedOrderId(isOpened ? null : order.id)}
-                        className={`w-full px-4 py-3.5 text-left flex items-center justify-between gap-4 transition-colors cursor-pointer ${
+                        aria-expanded={isOpened}
+                        className={`min-w-0 flex-1 px-4 py-3.5 text-left flex items-center justify-between gap-4 transition-colors cursor-pointer ${
                           isOpened
                             ? 'bg-neutral-50 hover:bg-neutral-100 border-b border-neutral-200 text-neutral-900'
                             : 'hover:bg-neutral-900 text-white'
@@ -1005,18 +1018,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               })}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={(e) => handleDeleteOrderClick(e, order.id)}
-                            title="Delete order"
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                              isOpened
-                                ? 'text-neutral-400 hover:text-red-600 hover:bg-red-50'
-                                : 'text-neutral-500 hover:text-red-400 hover:bg-neutral-800'
-                            }`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+
                           <div
                             className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
                               isOpened
@@ -1028,7 +1030,32 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           </div>
                         </div>
                       </button>
+                          <button
+                            type="button"
+                            disabled={!!busyOrderId}
+                            aria-label={'Delete order #' + order.id}
+                            onClick={() => startDelete(order.id)}
+                            title="Delete order"
+                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                              isOpened
+                                ? 'text-neutral-400 hover:text-red-600 hover:bg-red-50'
+                                : 'text-neutral-500 hover:text-red-400 hover:bg-neutral-800'
+                            }`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                      </div>
 
+                      {deleteTarget === order.id && (
+                        <div className="space-y-2 border-y border-red-200 bg-red-50 px-4 py-3 text-sm text-neutral-900" role="group" aria-label="Confirm order deletion">
+                          <p>Permanently delete order #{order.id}?</p>
+                          {deleteError && <p role="alert" className="text-red-700">{deleteError}</p>}
+                          <button type="button" disabled={!!busyOrderId} onClick={() => confirmDelete(order.id)} className="rounded bg-red-700 px-3 py-2 text-white">
+                            {busyOrderId === order.id ? 'Deleting…' : 'Confirm delete'}
+                          </button>
+                          <button type="button" disabled={!!busyOrderId} onClick={() => setDeleteTarget(null)} className="ml-2 px-3 py-2">Cancel</button>
+                        </div>
+                      )}
                       {/* Opened Order Body (Crisp White Background, High-Contrast Clean Layout) */}
                       {isOpened && (
                         <div className="p-5 bg-white text-neutral-900 text-xs space-y-5">
@@ -1156,7 +1183,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               </div>
                               <button
                                 type="button"
-                                onClick={(e) => handleDeleteOrderClick(e, order.id)}
+                                disabled={!!busyOrderId}
+                                onClick={() => { startDelete(order.id); setOpenedOrderId(null); }}
                                 className="px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:text-red-700 hover:bg-red-50 border border-red-200 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />

@@ -490,6 +490,8 @@ export default function App() {
 
   const handleDeleteOrder = async (orderId: string) => {
     await api.deleteOrder(orderId);
+    ordersReqId.current++;
+    ordersVersion.current = '';
     const setList = orderId.length > 30 ? setOrders : setLegacyOrders;
     setList(prev => prev.filter(o => o.id !== orderId));
   };

@@ -6,7 +6,10 @@ import { getSupabase } from './supabase';
 
 async function changePrivateOrder(method: string, body: object) {
   const response = await fetch('/api/orders', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!response.ok) throw new Error('Could not save the order change.');
+  if (method === 'DELETE' && response.status === 404) return response;
+  if (response.status === 401) throw new Error('Your admin session expired. Sign in again.');
+  if (response.status === 409) throw new Error('This order changed. Refresh the order list and try again.');
+  if (!response.ok) throw new Error('Order storage could not confirm the change. Please try again.');
   return response;
 }
 
@@ -233,11 +236,11 @@ export const api = {
       return true;
     }
     const supabase = getSupabase();
-    if (supabase) {
-      try {
-        await supabase.from('orders').delete().eq('id', id);
-      } catch {}
-    }
+    if (!supabase) throw new Error('The original order database is unavailable.');
+    const { error, data } = await supabase.from('orders').delete().eq('id', id).select('id').abortSignal(AbortSignal.timeout(12000));
+    if (error || !data?.some(row => String(row.id) === id)) throw new Error('The original order database could not confirm deletion.');
+    const cached = await idbGet<Order[]>('tpd_orders', []);
+    await idbSet('tpd_orders', cached.filter(order => order.id !== id));
     return true;
   },
 
