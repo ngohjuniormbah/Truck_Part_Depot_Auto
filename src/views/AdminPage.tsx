@@ -11,7 +11,7 @@ import {
 } from '../types';
 import { ImageUploader } from '../components/ImageUploader';
 import { MultiImageUploader } from '../components/MultiImageUploader';
-import { isEmbeddedImage, reuploadEmbeddedImage } from '../services/storage';
+import { downloadCatalogBackup } from '../services/catalogBackup';
 import {
   playOrderChime,
   enableNotificationsWithChime,
@@ -253,62 +253,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   };
 
   // =========================================================================
-  // PHOTO OPTIMIZER — one-click migration for old products whose photos got
-  // saved as giant embedded base64 text (from before the Storage bucket
-  // existed) instead of small Storage URLs. Those oversized rows are what
-  // make the full product list slow/unreliable to load, which is what makes
-  // products intermittently "disappear" for visitors on a slow connection.
-  // Run supabase-storage-setup.sql once in the Supabase SQL editor first —
-  // this tool needs the "product-images" bucket to exist.
-  // =========================================================================
-  const [optimizing, setOptimizing] = useState(false);
-  const [optimizeProgress, setOptimizeProgress] = useState({ done: 0, total: 0 });
-  const [optimizeResult, setOptimizeResult] = useState<string | null>(null);
-
-  const heavyProductCount = products.filter(
-    (p) => isEmbeddedImage(p.image) || (p.images || []).some((img) => isEmbeddedImage(img))
-  ).length;
-
-  const runPhotoOptimizer = async () => {
-    const targets = products.filter(
-      (p) => isEmbeddedImage(p.image) || (p.images || []).some((img) => isEmbeddedImage(img))
-    );
-    if (targets.length === 0) return;
-    setOptimizing(true);
-    setOptimizeResult(null);
-    setOptimizeProgress({ done: 0, total: targets.length });
-
-    let migrated = 0;
-    let failed = 0;
-
-    for (const product of targets) {
-      try {
-        const newImages: string[] = [];
-        for (const img of product.images && product.images.length > 0 ? product.images : [product.image]) {
-          if (isEmbeddedImage(img)) {
-            newImages.push(await reuploadEmbeddedImage(img, 'products'));
-          } else if (img) {
-            newImages.push(img);
-          }
-        }
-        if (newImages.length > 0) {
-          await onUpdateProduct(product.id, { image: newImages[0], images: newImages });
-          migrated++;
-        }
-      } catch (err) {
-        console.error(`Photo optimization failed for ${product.id}:`, err);
-        failed++;
-      } finally {
-        setOptimizeProgress((prev) => ({ ...prev, done: prev.done + 1 }));
-      }
-    }
-
-    setOptimizing(false);
-    setOptimizeResult(
-      failed === 0
-        ? `Done — moved photos for ${migrated} product${migrated === 1 ? '' : 's'} to fast storage.`
-        : `Moved ${migrated} product${migrated === 1 ? '' : 's'}, but ${failed} failed. Make sure supabase-storage-setup.sql has been run, then try again.`
-    );
+  const [exporting, setExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState('');
+  const exportBackup = async () => {
+    setExporting(true);
+    try { await downloadCatalogBackup(products, setExportStatus); }
+    catch { setExportStatus('Could not export the catalog. Please try again.'); }
+    finally { setExporting(false); }
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -323,10 +274,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       const primaryImg =
         prodForm.images && prodForm.images.length > 0
           ? prodForm.images[0]
-          : 'https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?auto=format&fit=crop&w=800&q=80';
+          : '';
 
       const allImages =
-        prodForm.images && prodForm.images.length > 0 ? prodForm.images : [primaryImg];
+        prodForm.images && prodForm.images.length > 0 ? prodForm.images : [];
 
       const stock = Number(prodForm.stockCount) >= 0 ? Number(prodForm.stockCount) : 1;
       const priceNum = Number(prodForm.price) || 0;
@@ -346,7 +297,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         engine: prodForm.engine || 'Heavy Duty Diesel',
         oemNumber: prodForm.oemNumber || '',
         sku: prodForm.sku || `SKU-${Date.now().toString().slice(-4)}`,
-        coreDeposit: 0,
+        coreDeposit: Number(prodForm.coreDeposit) || 0,
         warranty: prodForm.warranty || '24 Months Replacement',
       };
 
@@ -362,7 +313,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       setProductFormOpen(false);
     } catch (error) {
       console.error('Failed to save product:', error);
-      window.alert('The product could not be saved. Please try again.');
+      window.alert(error instanceof Error ? error.message : 'The product could not be saved.');
     } finally {
       actionLockRef.current = false;
       setSavingProduct(false);
@@ -373,6 +324,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   // GALLERY CRUD (NO "OEM REPLACEMENT PARTS" AUTO-TAG)
   // =========================================================================
   const [galleryFormOpen, setGalleryFormOpen] = useState(false);
+  const [editingGallery, setEditingGallery] = useState<GalleryItem | null>(null);
   const [galForm, setGalForm] = useState({
     title: '',
     truckBrand: 'Dodge / Ram' as 'Ford' | 'GMC' | 'Dodge / Ram',
@@ -397,6 +349,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     try {
       await onAddGalleryItem({
         ...galForm,
+        id: editingGallery?.id,
         imageUrl,
         images: images.length > 0 ? images : [imageUrl],
         installedParts: galForm.installedParts
@@ -419,7 +372,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       });
     } catch (error) {
       console.error('Failed to save gallery item:', error);
-      window.alert('The gallery photos could not be saved. Please try again.');
+      window.alert(error instanceof Error ? error.message : 'The gallery photos could not be saved.');
     } finally {
       actionLockRef.current = false;
       setSavingGallery(false);
@@ -430,6 +383,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   // REVIEWS CRUD
   // =========================================================================
   const [reviewFormOpen, setReviewFormOpen] = useState(false);
+  const [editingReview, setEditingReview] = useState<Review | null>(null);
   const [revForm, setRevForm] = useState({
     author: '',
     avatar: '',
@@ -453,9 +407,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     try {
       await onAddReview({
         ...revForm,
-        id: `rev-${Date.now()}`,
-        date: 'Just Now',
-        verifiedPurchase: true,
+        id: editingReview?.id || `rev-${Date.now()}`,
+        date: editingReview?.date || 'Just Now',
+        verifiedPurchase: editingReview?.verifiedPurchase ?? true,
       });
       setReviewFormOpen(false);
       setRevForm({
@@ -472,7 +426,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       });
     } catch (error) {
       console.error('Failed to save review:', error);
-      window.alert('The review could not be saved. Please try again.');
+      window.alert(error instanceof Error ? error.message : 'The review could not be saved.');
     } finally {
       actionLockRef.current = false;
       setSavingReview(false);
@@ -689,29 +643,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </button>
             </div>
 
-            {heavyProductCount > 0 && (
-              <div className="p-3.5 bg-amber-950/30 border border-amber-900/60 rounded-lg space-y-2">
-                <p className="text-xs text-amber-200">
-                  {heavyProductCount} product{heavyProductCount === 1 ? '' : 's'} still {heavyProductCount === 1 ? 'has' : 'have'} photos saved
-                  directly in the database instead of fast storage. This is the most likely reason products sometimes fail to load on the
-                  live site. Fix it once below (requires <code className="text-amber-100">supabase-storage-setup.sql</code> to have been run
-                  in the Supabase SQL editor).
-                </p>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    disabled={optimizing}
-                    onClick={runPhotoOptimizer}
-                    className="px-3.5 py-1.5 bg-amber-100 text-amber-950 text-xs font-semibold rounded hover:bg-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
-                  >
-                    {optimizing
-                      ? `Optimizing ${optimizeProgress.done}/${optimizeProgress.total}...`
-                      : `Optimize Photos (${heavyProductCount})`}
-                  </button>
-                  {optimizeResult && <span className="text-xs text-amber-200">{optimizeResult}</span>}
-                </div>
-              </div>
-            )}
+            <div className="flex items-center gap-3 text-xs">
+              <button type="button" onClick={exportBackup} disabled={exporting} className="underline">Download catalog and available photos</button>
+              <span role="status">{exportStatus}</span>
+            </div>
 
             {products.length === 0 ? (
               <div className="py-16 text-center text-neutral-500 text-xs space-y-2">
@@ -770,7 +705,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         onClick={async () => {
                           if (busyProductId) return;
                           setBusyProductId(p.id);
-                          try { await onDeleteProduct(p.id); } finally { setBusyProductId(null); }
+                          try { await onDeleteProduct(p.id); } catch (error) { window.alert(error instanceof Error ? error.message : 'Delete failed.'); } finally { setBusyProductId(null); }
                         }}
                         className="text-neutral-500 hover:text-neutral-300 cursor-pointer"
                       >
@@ -795,7 +730,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </p>
               <button
                 type="button"
-                onClick={() => setGalleryFormOpen(true)}
+                onClick={() => { setEditingGallery(null); setGalForm({title: '', truckBrand: 'Dodge / Ram', truckModel: '', year: '', imageUrl: '', images: [], caption: '', installedParts: ''}); setGalleryFormOpen(true); }}
                 className="px-3.5 py-1.5 bg-white text-black text-xs font-medium rounded hover:bg-neutral-200 transition-colors cursor-pointer"
               >
                 + Add Photo
@@ -830,12 +765,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           </p>
                         )}
                       </div>
+                      <button type="button" className="text-xs text-neutral-300" onClick={() => {
+                        setEditingGallery(item); setGalForm({ ...item, installedParts: (item.installedParts || []).join(', '), images: item.images || [] }); setGalleryFormOpen(true);
+                      }}>Edit</button>
                       <button
                         type="button"
                         onClick={async () => {
                         if (busyGalleryId) return;
                         setBusyGalleryId(item.id);
-                        try { await onDeleteGalleryItem(item.id); } finally { setBusyGalleryId(null); }
+                        try { await onDeleteGalleryItem(item.id); } catch (error) { window.alert(error instanceof Error ? error.message : 'Delete failed.'); } finally { setBusyGalleryId(null); }
                       }}
                         className="text-neutral-500 hover:text-red-400 cursor-pointer shrink-0 text-[11px]"
                       >
@@ -860,7 +798,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </p>
               <button
                 type="button"
-                onClick={() => setReviewFormOpen(true)}
+                onClick={() => { setEditingReview(null); setRevForm({author:'', avatar:'', company:'', truckModel:'', rating:5, comment:'', partPurchased:'', reviewImage:'', link:'', linkText:''}); setReviewFormOpen(true); }}
                 className="px-3.5 py-1.5 bg-white text-black text-xs font-medium rounded hover:bg-neutral-200 transition-colors cursor-pointer"
               >
                 + Add Review
@@ -890,12 +828,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           &bull; {rev.rating || 5}/5 stars
                         </span>
                       </div>
+                      <button type="button" className="text-xs text-neutral-300" onClick={() => {
+                        setEditingReview(rev); setRevForm({ ...rev, partPurchased: rev.partPurchased || '', avatar: rev.avatar || '', company: rev.company || '', reviewImage: rev.reviewImage || '', link: rev.link || '', linkText: rev.linkText || '' }); setReviewFormOpen(true);
+                      }}>Edit</button>
                       <button
                         type="button"
                         onClick={async () => {
                           if (busyReviewId) return;
                           setBusyReviewId(rev.id);
-                          try { await onDeleteReview(rev.id); } finally { setBusyReviewId(null); }
+                          try { await onDeleteReview(rev.id); } catch (error) { window.alert(error instanceof Error ? error.message : 'Delete failed.'); } finally { setBusyReviewId(null); }
                         }}
                         className="text-neutral-500 hover:text-neutral-300 cursor-pointer"
                       >

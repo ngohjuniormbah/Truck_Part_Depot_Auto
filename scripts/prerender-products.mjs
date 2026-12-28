@@ -1,3 +1,5 @@
+import { applyCatalogEdits, productForBuild } from '../src/utils/catalog-edits.mjs';
+import { offerPolicy } from '../src/utils/offer-policy.mjs';
 import { catalogPhotoIndex, catalogPhotoUrl } from '../src/utils/catalog-photos.mjs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -141,6 +143,7 @@ function buildProductHtml(template, product) {
       offers: {
         '@type': 'Offer',
         url: canonical,
+        ...offerPolicy(Number(product.price)),
         priceCurrency: 'USD',
         price: Number(product.price).toFixed(2),
         availability: product.in_stock === false ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
@@ -195,10 +198,12 @@ for (const route of pagePaths) {
   await writeFile(routeFile, buildStaticRouteHtml(template, route), 'utf8');
 }
 
-const products = await fetchProducts().catch(error => {
+const baseProducts = await fetchProducts().catch(error => {
   console.warn('Using published catalog for this build:', error.message);
   return publishedCatalog;
 });
+const edits = JSON.parse(await readFile(new URL('../src/data/catalogEdits.json', import.meta.url), 'utf8'));
+const products = applyCatalogEdits(baseProducts, edits.products).map(productForBuild);
 if (process.env.VERCEL && products && products.length === 0) {
   throw new Error('The production product query returned zero rows. Refusing to deploy a product sitemap without product pages.');
 }

@@ -1,3 +1,4 @@
+import { offerPolicy } from './offer-policy.mjs';
 import type { NavPage, Product } from '../types';
 import { getProductDescription, getProductTitle, PAGE_METADATA, type PageMetadata } from './seo-metadata.mjs';
 import { getProductPath, slugify } from './seo-slugs.mjs';
@@ -63,6 +64,7 @@ function setProductStructuredData(product: Product | null | undefined, page: Nav
       offers: {
         '@type': 'Offer',
         url: SITE_URL + getProductPath(product),
+        ...offerPolicy(Number(product.price)),
         priceCurrency: 'USD',
         price: Number(product.price).toFixed(2),
         availability: product.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',

@@ -1,3 +1,4 @@
+import { publishRecord, withEdits } from './catalog';
 import { Product, Order, Review, GalleryItem, PartCategory } from '../types';
 import { INITIAL_PRODUCTS, INITIAL_REVIEWS, INITIAL_GALLERY, INITIAL_ORDERS } from '../data/initialData';
 import publishedRows from '../data/publishedCatalog.json';
@@ -98,31 +99,7 @@ function mapDbProduct(row: any): Product {
   };
 }
 
-export const publishedProducts = publishedRows.map(mapDbProduct);
-
-function mapProductToDb(p: Partial<Product>): Record<string, any> {
-  const out: Record<string, any> = {};
-  if (p.id) out.id = p.id;
-  if (p.name !== undefined) out.name = p.name;
-  if (p.brand !== undefined) out.brand = normalizeBrand(p.brand);
-  if (p.model !== undefined) out.model = p.model;
-  if (p.yearRange !== undefined) out.year_range = p.yearRange;
-  if (p.engine !== undefined) out.engine = p.engine;
-  if (p.category !== undefined) out.category = p.category;
-  if (p.oemNumber !== undefined) out.oem_number = p.oemNumber;
-  if (p.sku !== undefined) out.sku = p.sku;
-  if (p.price !== undefined) out.price = Number(p.price) || 0;
-  if (p.coreDeposit !== undefined) out.core_deposit = Number(p.coreDeposit) || 0;
-  if (p.inStock !== undefined) out.in_stock = Boolean(p.inStock);
-  if (p.stockCount !== undefined) out.stock_count = Number(p.stockCount) || 0;
-  if (p.description !== undefined) out.description = p.description;
-  if (p.specs !== undefined) out.specs = p.specs;
-  if (p.image !== undefined) out.image = p.image;
-  if (p.images !== undefined) out.images = p.images;
-  if (p.featured !== undefined) out.featured = Boolean(p.featured);
-  if (p.warranty !== undefined) out.warranty = p.warranty;
-  return out;
-}
+export const publishedProducts = withEdits('products', publishedRows.map(mapDbProduct));
 
 export const api = {
   async getInitialCachedData() {
@@ -189,61 +166,7 @@ export const api = {
       warranty: product.warranty || '12-Month / Unlimited-Mile Commercial',
     };
 
-    const supabase = getSupabase();
-    if (supabase) {
-      const fullDb = mapProductToDb(newProduct);
-      let res = await supabase.from('products').upsert(fullDb).select().single();
-      if (res.error) {
-        console.error(
-          'Product insert with images/specs/warranty failed — retrying without them. ' +
-            'This means those fields were NOT saved to the database:',
-          res.error
-        );
-        const { images: _i, specs: _s, warranty: _w, ...coreDb } = fullDb;
-        res = await supabase.from('products').upsert(coreDb).select().single();
-      }
-      if (res.error) {
-        console.error('Supabase product insert error:', res.error);
-        throw new Error(res.error.message);
-      }
-      if (res.data) {
-        const saved = mapDbProduct(res.data);
-        if (newProduct.images?.length && (!saved.images || !saved.images.length)) {
-          saved.images = newProduct.images;
-        }
-        return saved;
-      }
-    }
-    return newProduct;
-  },
-
-  async updateProduct(id: string, updates: Partial<Product>): Promise<Product> {
-    const supabase = getSupabase();
-    if (supabase) {
-      const fullDb = mapProductToDb(updates);
-      let res = await supabase.from('products').update(fullDb).eq('id', id).select().single();
-      if (res.error) {
-        console.error(
-          'Product update with images/specs/warranty failed — retrying without them. ' +
-            'This means those fields were NOT saved to the database:',
-          res.error
-        );
-        const { images: _i, specs: _s, warranty: _w, ...coreDb } = fullDb;
-        res = await supabase.from('products').update(coreDb).eq('id', id).select().single();
-      }
-      if (res.error) throw new Error(res.error.message);
-      if (res.data) return mapDbProduct(res.data);
-    }
-    return { id, ...updates } as Product;
-  },
-
-  async deleteProduct(id: string): Promise<boolean> {
-    const supabase = getSupabase();
-    if (supabase) {
-      const { error } = await supabase.from('products').delete().eq('id', id);
-      if (error) console.error('Delete product error:', error);
-    }
-    return true;
+    return publishRecord('products', newProduct.id, newProduct);
   },
 
   async getLegacyOrders(): Promise<Order[]> {
@@ -352,7 +275,7 @@ export const api = {
     return await idbGet<Review[]>('tpd_reviews', INITIAL_REVIEWS);
   },
 
-  async createReview(reviewData: Partial<Review>): Promise<Review> {
+  async createReview(reviewData: Partial<Review>, fromAdmin = false): Promise<Review> {
     const newRev: Review = {
       id: reviewData.id || `REV-${Date.now()}`,
       author: reviewData.author || 'Verified Buyer',
@@ -369,6 +292,7 @@ export const api = {
       linkText: reviewData.linkText || '',
     };
 
+    if (fromAdmin) return publishRecord('reviews', newRev.id, newRev);
     const supabase = getSupabase();
     if (supabase) {
       const fullPayload = {
@@ -454,7 +378,7 @@ export const api = {
     return await idbGet<GalleryItem[]>('tpd_gallery', INITIAL_GALLERY);
   },
 
-  async createGalleryItem(item: Partial<GalleryItem>): Promise<GalleryItem> {
+  async createGalleryItem(item: Partial<GalleryItem>, fromAdmin = false): Promise<GalleryItem> {
     const images = (item.images && item.images.length > 0 ? item.images : (item.imageUrl ? [item.imageUrl] : [])).filter(Boolean);
     const newItem: GalleryItem = {
       id: item.id || `GAL-${Date.now()}`,
@@ -468,6 +392,7 @@ export const api = {
       installedParts: item.installedParts || [],
     };
 
+    if (fromAdmin) return publishRecord('gallery', newItem.id, newItem);
     const supabase = getSupabase();
     if (supabase) {
       const fullPayload = {

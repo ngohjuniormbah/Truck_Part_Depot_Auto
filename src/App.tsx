@@ -1,3 +1,4 @@
+import { publishRecord, withEdits } from './services/catalog';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Product,
@@ -89,8 +90,8 @@ export default function App() {
 
   const [products, setProducts] = useState<Product[]>(publishedProducts);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [gallery, setGallery] = useState<GalleryItem[]>([]);
+  const [reviews, setReviews] = useState<Review[]>(() => withEdits('reviews', []));
+  const [gallery, setGallery] = useState<GalleryItem[]>(() => withEdits('gallery', []));
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
   // Support native browser back/forward navigation for SPA routes.
@@ -167,9 +168,9 @@ export default function App() {
     void (async () => {
       const cached = await api.getInitialCachedData();
       if (active) {
-        if (cached.products.length > 0) setProducts(current => current === publishedProducts ? cached.products : current);
-        if (cached.reviews.length > 0) setReviews(cached.reviews);
-        if (cached.gallery.length > 0) setGallery(cached.gallery);
+        if (cached.products.length > 0) setProducts(current => current === publishedProducts ? withEdits('products', cached.products) : current);
+        if (cached.reviews.length > 0) setReviews(withEdits('reviews', cached.reviews));
+        if (cached.gallery.length > 0) setGallery(withEdits('gallery', cached.gallery));
         if (cached.products.length > 0) setIsLoading(false);
       }
     })();
@@ -200,7 +201,7 @@ export default function App() {
     // replacing it with an empty catalog. Only a real (possibly empty)
     // result from the database is committed to state.
     if (list !== null) {
-      setProducts(list);
+      setProducts(withEdits('products', list));
       setIsLoading(false);
     } else {
       setIsLoading(false);
@@ -253,14 +254,14 @@ export default function App() {
     const reqId = ++reviewsReqId.current;
     const list = await api.getReviews();
     if (reqId !== reviewsReqId.current) return;
-    if (list) setReviews(list);
+    if (list) setReviews(withEdits('reviews', list));
   }, []);
 
   const refreshGallery = useCallback(async () => {
     const reqId = ++galleryReqId.current;
     const list = await api.getGallery();
     if (reqId !== galleryReqId.current) return;
-    if (list) setGallery(list);
+    if (list) setGallery(withEdits('gallery', list));
   }, []);
 
   const refreshAll = useCallback(() => {
@@ -462,7 +463,9 @@ export default function App() {
   };
 
   const handleUpdateProduct = async (id: string, updates: Partial<Product>) => {
-    const updated = await api.updateProduct(id, updates);
+    const previous = products.find(product => product.id === id);
+    if (!previous) throw new Error('Product no longer exists.');
+    const updated = await publishRecord('products', id, { ...previous, ...updates });
     setProducts((prev) => {
       const next = prev.map((p) => (p.id === id ? { ...p, ...updated } : p));
       void idbSet('tpd_products', next);
@@ -471,7 +474,7 @@ export default function App() {
   };
 
   const handleDeleteProduct = async (id: string) => {
-    await api.deleteProduct(id);
+    await publishRecord('products', id, null);
     setProducts((prev) => {
       const next = prev.filter((p) => p.id !== id);
       void idbSet('tpd_products', next);
@@ -492,7 +495,7 @@ export default function App() {
   };
 
   const handleAddGalleryItem = async (g: Partial<GalleryItem>) => {
-    const created = await api.createGalleryItem(g);
+    const created = await api.createGalleryItem(g, adminView);
     setGallery((prev) => {
       const next = [created, ...prev.filter((item) => item.id !== created.id)];
       void idbSet('tpd_gallery', next);
@@ -501,7 +504,7 @@ export default function App() {
   };
 
   const handleDeleteGalleryItem = async (id: string) => {
-    await api.deleteGalleryItem(id);
+    await publishRecord('gallery', id, null);
     setGallery((prev) => {
       const next = prev.filter((g) => g.id !== id);
       void idbSet('tpd_gallery', next);
@@ -510,7 +513,7 @@ export default function App() {
   };
 
   const handleAddReview = async (r: Partial<Review>) => {
-    const created = await api.createReview(r);
+    const created = await api.createReview(r, adminView);
     setReviews((prev) => {
       const next = [created, ...prev.filter((item) => item.id !== created.id)];
       void idbSet('tpd_reviews', next);
@@ -519,7 +522,7 @@ export default function App() {
   };
 
   const handleDeleteReview = async (id: string) => {
-    await api.deleteReview(id);
+    await publishRecord('reviews', id, null);
     setReviews((prev) => {
       const next = prev.filter((r) => r.id !== id);
       void idbSet('tpd_reviews', next);

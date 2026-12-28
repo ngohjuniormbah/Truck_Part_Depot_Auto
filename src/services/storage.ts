@@ -45,7 +45,7 @@ function resizeToBlob(file: File, maxDim = 1600, quality = 0.82): Promise<Blob> 
 // not yet created). Keeps the app functional, but this is the exact path
 // that silently loses extra photos on large payloads, so it's a fallback
 // only, not the primary path anymore.
-function dataUrlFallback(file: File, maxDim = 800, quality = 0.75): Promise<string> {
+export function preparePhoto(file: File, maxDim = 800, quality = 0.75): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -112,7 +112,7 @@ export async function uploadImage(
     throw new Error('No public URL returned from storage');
   } catch (err) {
     console.warn('Supabase Storage upload failed, falling back to embedded image:', err);
-    return await dataUrlFallback(file);
+    return await preparePhoto(file);
   }
 }
 

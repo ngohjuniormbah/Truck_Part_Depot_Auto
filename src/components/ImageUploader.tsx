@@ -29,10 +29,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
       const result = e.target?.result;
       if (typeof result !== 'string') return;
 
-      if (file.type === 'image/svg+xml') {
-        onChange(result);
-        return;
-      }
+
 
       const img = new Image();
       img.onload = () => {

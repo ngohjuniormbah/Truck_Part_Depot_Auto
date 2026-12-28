@@ -1,6 +1,8 @@
+import edits from '../src/data/catalogEdits.json' with { type: 'json' };
+import { applyCatalogEdits, productForBuild } from '../src/utils/catalog-edits.mjs';
 import products from '../src/data/publishedCatalog.json' with { type: 'json' };
 
-const catalog = new Map(products.map(product => [product.id, product]));
+const catalog = new Map(applyCatalogEdits(products, edits.products).map(productForBuild).map(product => [product.id, product]));
 export const validId = id => /^ORD-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id);
 const money = number => Math.round(number * 100) / 100;
 function text(value, limit = 300) {
@@ -19,7 +21,9 @@ export function parseOrder(body) {
   if (!customerName || !/^\S+@\S+\.\S+$/.test(customerEmail) || !shippingAddress.street || !shippingAddress.city || !shippingAddress.zip) throw new Error('Missing contact details');
   const items = body.items.map(item => {
     const productId = text(item.productId);
+    if (edits.products[productId]?.record === null) throw new Error('Product removed');
     const product = catalog.get(productId);
+    if (product?.in_stock === false) throw new Error('Out of stock');
     if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10000) throw new Error('Invalid quantity');
     const productName = product?.name || text(item.productName);
     if (!productName) throw new Error('Missing part');

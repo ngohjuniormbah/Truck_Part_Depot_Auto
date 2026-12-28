@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Upload, X, Star, Plus, ArrowLeft, ArrowRight, Image as ImageIcon } from 'lucide-react';
 import { publishedPhotos } from '../utils/publishedPhotos';
 import { ProductPhoto } from './ProductPhoto';
-import { uploadImage } from '../services/storage';
+import { preparePhoto } from '../services/storage';
 
 interface MultiImageUploaderProps {
   label?: string;
@@ -37,7 +37,7 @@ export const MultiImageUploader: React.FC<MultiImageUploaderProps> = ({
         const file = files[i];
         if (file.type.startsWith('image/')) {
           try {
-            const url = await uploadImage(file, folder);
+            const url = await preparePhoto(file, 1400, 0.8);
             newUrls.push(url);
           } catch (err) {
             console.error('Photo upload failed:', file.name, err);
@@ -186,7 +186,7 @@ export const MultiImageUploader: React.FC<MultiImageUploaderProps> = ({
         </div>
       )}
 
-      {folder === 'products' ? (
+      {folder === 'products' && (
         <div className="space-y-2 text-xs">
           <a href="https://github.com/ngohjuniormbah/Truck_Part_Depot_Auto/upload/main/public/catalog-photos"
             target="_blank" rel="noreferrer" className="underline">Upload product photos on GitHub</a>
@@ -201,7 +201,7 @@ export const MultiImageUploader: React.FC<MultiImageUploaderProps> = ({
             </select>
           </label>
         </div>
-      ) : (<>
+      )}
       <button
         type="button"
         disabled={isProcessing}
@@ -235,7 +235,7 @@ export const MultiImageUploader: React.FC<MultiImageUploaderProps> = ({
         onChange={(e) => handleFiles(e.target.files)}
         className="hidden"
       />
-      </>)}
+
 
     </div>
   );
