@@ -82,6 +82,34 @@
         "featured": false,
         "warranty": "24 Months Replacement"
       }
+    },
+    "prod-1798547286189": {
+      "revision": "89f30aaf-5c33-4ed6-a818-2e4e896d8b72",
+      "record": {
+        "id": "prod-1798547286189",
+        "name": "2009-2018 Dodge Ram 1500 OEM Rebel Style Grille",
+        "brand": "Dodge / Ram",
+        "model": "Dodge / Ram",
+        "yearRange": "2017-2025",
+        "engine": "Heavy Duty Diesel",
+        "category": "Turbochargers & Air Systems",
+        "oemNumber": "",
+        "sku": "SKU-2207",
+        "price": 300,
+        "coreDeposit": 0,
+        "inStock": true,
+        "stockCount": 1,
+        "description": "In perfect condition ready for installation",
+        "specs": {},
+        "image": "/catalog-photos/a9d8ae57bfd17ad51f8cc0068a338a07243376ca.jpg",
+        "images": [
+          "/catalog-photos/a9d8ae57bfd17ad51f8cc0068a338a07243376ca.jpg",
+          "/catalog-photos/518d9aae7d72d5ec64eac863f6dab61d16539153.jpg",
+          "/catalog-photos/8ac757570bbcc79aaf9b58842b685afc456c13d4.jpg"
+        ],
+        "featured": false,
+        "warranty": "24 Months Replacement"
+      }
     }
   },
   "gallery": {},
