@@ -27,6 +27,34 @@
         "featured": false,
         "warranty": "24 Months Replacement"
       }
+    },
+    "prod-1798533114354": {
+      "revision": "0b4a6968-9c2b-49e0-bb46-7c7039d5179d",
+      "record": {
+        "id": "prod-1798533114354",
+        "name": "2009-2018 Ram OEM Grille",
+        "brand": "Dodge / Ram",
+        "model": "Dodge / Ram",
+        "yearRange": "2017-2025",
+        "engine": "Heavy Duty Diesel",
+        "category": "Turbochargers & Air Systems",
+        "oemNumber": "",
+        "sku": "SKU-8139",
+        "price": 350,
+        "coreDeposit": 0,
+        "inStock": true,
+        "stockCount": 1,
+        "description": "Ram 2500 / 3500 Heavy Duty chrome front grille \nin perfect condition rust free With no dent",
+        "specs": {},
+        "image": "/catalog-photos/e63af22632d3f7075ccf3dfbc4f903b223476dc3.jpg",
+        "images": [
+          "/catalog-photos/e63af22632d3f7075ccf3dfbc4f903b223476dc3.jpg",
+          "/catalog-photos/59b1095ba9fb58e05ce436aeef9d3eadfd0d8128.jpg",
+          "/catalog-photos/98583bd29461f7ba085582a5e7a089d4915d090d.jpg"
+        ],
+        "featured": false,
+        "warranty": "24 Months Replacement"
+      }
     }
   },
   "gallery": {},
