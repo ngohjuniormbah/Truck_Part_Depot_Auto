@@ -55,6 +55,33 @@
         "featured": false,
         "warranty": "24 Months Replacement"
       }
+    },
+    "prod-1798533596728": {
+      "revision": "9c552c56-b304-4b0f-9db3-b510119591a4",
+      "record": {
+        "id": "prod-1798533596728",
+        "name": "2013-2018 Ram 1500 OEM Chrome Grille",
+        "brand": "Dodge / Ram",
+        "model": "Dodge / Ram",
+        "yearRange": "2017-2025",
+        "engine": "Heavy Duty Diesel",
+        "category": "Turbochargers & Air Systems",
+        "oemNumber": "",
+        "sku": "SKU-1042",
+        "price": 250,
+        "coreDeposit": 0,
+        "inStock": true,
+        "stockCount": 1,
+        "description": "Genuine Mopar factory chrome grille removed from a 2016 Ram 1500 Big Horn. This is the upgraded full-chrome horizontal billet/slat appearance package grille (OEM # 68094301AC)",
+        "specs": {},
+        "image": "/catalog-photos/cce26a1a3c5b6add883c343f5c17bc5240891191.jpg",
+        "images": [
+          "/catalog-photos/cce26a1a3c5b6add883c343f5c17bc5240891191.jpg",
+          "/catalog-photos/344ae558b7bef8126fa1e549dfeac5c39c0ed65e.jpg"
+        ],
+        "featured": false,
+        "warranty": "24 Months Replacement"
+      }
     }
   },
   "gallery": {},
