@@ -110,6 +110,34 @@
         "featured": false,
         "warranty": "24 Months Replacement"
       }
+    },
+    "prod-1796344592840": {
+      "revision": "d0367e6f-7cf2-4ca4-a54d-32e9fd8c5c2f",
+      "record": {
+        "id": "prod-1796344592840",
+        "name": "2008 to 2013 CHEVY TRUCK 1500 3 inch cowl fiberglass bolt on hood",
+        "brand": "GMC",
+        "model": "GMC",
+        "yearRange": "2017-2025",
+        "engine": "Heavy Duty Diesel",
+        "category": "Turbochargers & Air Systems",
+        "oemNumber": "",
+        "sku": "SKU-2728",
+        "price": 400,
+        "coreDeposit": 0,
+        "inStock": true,
+        "stockCount": 1,
+        "description": "New and unpainted full bolt on fiberglass hood to fit 2008 to 2013 full size chevy trucks 1500 featuring 3 inch cowl. Attaches with front latch and rear hinges.  329.00, Attaches with front latch and rear hinges.  4 inch cowl also available.",
+        "specs": {},
+        "image": "/catalog-photos/354f3b6a239a0858a445309001befd5c0f4a189f.jpg",
+        "images": [
+          "/catalog-photos/354f3b6a239a0858a445309001befd5c0f4a189f.jpg",
+          "/catalog-photos/02ca4b11ec4802dd256245ad60f859973a56b8a1.jpg",
+          "/catalog-photos/c4b3be0c11d43d1bf5cc31bb0e6c74a990ddd038.jpg"
+        ],
+        "featured": false,
+        "warranty": "24 Months Replacement"
+      }
     }
   },
   "gallery": {},
